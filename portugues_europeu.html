@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.4.2 -->
+  <!-- version: 3.4.3 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,7 +96,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.4.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.4.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -8671,7 +8671,7 @@ function App() {
   const [rpCorpus, setRpCorpus] = useState(null);         // active corpus block injected into system prompt
   const [rpSeenPhrases, setRpSeenPhrases] = useState(() => new Set(ls("pe_rp_seen", {}).phrases || [])); // phrases seen in roleplay context
   const [rpSeenIdioms,  setRpSeenIdioms]  = useState(() => new Set(ls("pe_rp_seen", {}).idioms  || [])); // idioms seen in roleplay context
-  const [headerCollapsed, setHeaderCollapsed] = useState(() => ls("pe_header_collapsed", null) === "true"); // collapsible header
+  const [headerCollapsed, setHeaderCollapsed] = useState(() => ls("pe_header_collapsed", false) === true); // collapsible header
   const [activePanel, setActivePanel] = useState(null);
   const [listTab, setListTab] = useState("cognates");
   const [hiddenListTabs, setHiddenListTabs] = useState(() => new Set(ls("pe_hidden_list_tabs", [])));
@@ -9696,10 +9696,11 @@ function App() {
 
       {/* Collapsed header bar — tap anywhere to expand */}
       {headerCollapsed && (
+        <div style={{ display: "flex", alignItems: "stretch", borderBottom: "1px solid var(--color-border-tertiary)", background: "var(--color-background-primary)", flexShrink: 0 }}>
         <button
           onClick={() => { setHeaderCollapsed(false); try { localStorage.setItem("pe_header_collapsed", "false"); } catch(e) {} }}
           aria-label="Expand header"
-          style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "5px 20px", background: "var(--color-background-primary)", border: "none", borderBottom: "1px solid var(--color-border-tertiary)", cursor: "pointer", flexShrink: 0, gap: 8 }}>
+          style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "5px 20px", background: "var(--color-background-primary)", border: "none", cursor: "pointer", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <svg width="22" height="15" viewBox="0 0 28 20" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: 2, flexShrink: 0, boxShadow: "0 1px 3px rgba(0,0,0,0.18)" }}>
               <rect x="0" y="0" width="11" height="20" fill="#006600" />
@@ -9711,6 +9712,10 @@ function App() {
           </div>
           <span style={{ fontSize: Math.max(10, fontSize - 4), color: "var(--color-text-tertiary)" }}>▼ Expand</span>
         </button>
+        {isNarrow && !companionOpen && (
+          <button title="Show companion" aria-label="Show companion panel" style={{ ...toolBtn(false, fontSize), margin: "3px 12px 3px 0", borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => setCompanionOpen(true)}>👤</button>
+        )}
+        </div>
       )}
 
       {/* Collapsible header block */}
