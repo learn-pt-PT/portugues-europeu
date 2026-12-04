@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.4.0 -->
+  <!-- version: 3.4.1 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,7 +96,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.4.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.4.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -8828,6 +8828,15 @@ function App() {
   // Keep ref in sync so speak() always sees the current voice without stale closure issues
   useEffect(() => { selectedVoiceRef.current = selectedVoice; }, [selectedVoice]);
 
+  // Shown beside the voice selector when an Azure request fails and speech falls back to the
+  // device voice (which may not match the selected voice or the companion photo). Clears itself.
+  const [ttsNotice, setTtsNotice] = useState("");
+  useEffect(() => {
+    if (!ttsNotice) return;
+    const id = setTimeout(() => setTtsNotice(""), 10000);
+    return () => clearTimeout(id);
+  }, [ttsNotice]);
+
   // Fetch last commit date for this file from GitHub API (runs when About opens)
   useEffect(() => {
     if (!aboutOpen) return;
@@ -8966,8 +8975,11 @@ function App() {
       if (!resp.ok) {
         const errText = await resp.text();
         console.error(`Azure TTS ${resp.status}:`, errText);
+        const hint = resp.status === 401 ? "check the key and region" : resp.status === 429 ? "too many requests" : "see console";
+        setTtsNotice(`Azure voice failed (${resp.status}, ${hint}). Using the device voice.`);
         return false;
       }
+      setTtsNotice("");
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       azureBlobUrlRef.current = url;
@@ -8990,7 +9002,11 @@ function App() {
       audio.onerror = cleanup;
       audio.play();
       return true;
-    } catch (e) { console.error("Azure TTS fetch error:", e); return false; }
+    } catch (e) {
+      console.error("Azure TTS fetch error:", e);
+      setTtsNotice("Azure voice unreachable (check the region and connection). Using the device voice.");
+      return false;
+    }
   }, [azureKey, azureRegion]);
 
   // Find a real browser SpeechSynthesisVoice for fallback — never pass the fake __azure__ object
@@ -9573,8 +9589,8 @@ function App() {
   return (
     <div style={{ display: "flex", flexDirection: "row", height: "100dvh", minHeight: 400, background: "var(--color-background-primary)", colorScheme: theme === "system" ? "light dark" : theme }}>
 
-      {/* ── Companion sidebar ── */}
-      {companionOpen && (
+      {/* ── Companion sidebar (wider screens; phones get a floating portrait in the chat area) ── */}
+      {companionOpen && !isNarrow && (
         <div style={{
           width: 170,
           minWidth: 170,
@@ -9650,6 +9666,14 @@ function App() {
           Screen readers announce content changes here without interrupting flow. */}
       <div aria-live="polite" aria-atomic="true" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)", whiteSpace: "nowrap" }}
         id="pe-live-region" />
+
+      {/* Azure TTS failure notice: fixed so it is visible from list panels too, where the voice bar is hidden. */}
+      {ttsNotice && !storageFull && (
+        <div role="status" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99998, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid #fcd34d", borderRadius: 8, padding: "8px 14px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
+          title="Click to dismiss" onClick={() => setTtsNotice("")}>
+          ⚠ {ttsNotice}
+        </div>
+      )}
 
       {/* Storage-full banner — rendered as React state (C-12) */}
       {storageFull && (
@@ -11118,6 +11142,24 @@ function App() {
 
       {/* Chat messages */}
       <div style={{ flex: 1, overflowY: "auto", padding: 16, display: (activePanel === "lists" || activePanel === "verblookup" || activePanel === "vocab" || activePanel === "settings") ? "none" : "flex", flexDirection: "column", gap: 12 }}>
+        {/* Phones: small floating companion portrait instead of the 170 px sidebar. Sticky with zero
+            height, so it stays in the top-right corner while the chat scrolls under it. Tap to hide. */}
+        {companionOpen && isNarrow && (
+          <div style={{ position: "sticky", top: 0, alignSelf: "flex-end", height: 0, marginBottom: -12, zIndex: 5 }}>
+            <button
+              onClick={() => setCompanionOpen(false)}
+              title="Hide companion"
+              aria-label="Hide companion panel"
+              style={{
+                display: "block", width: 84, height: 118, padding: 0, cursor: "pointer", overflow: "hidden",
+                borderRadius: 12, background: "var(--color-background-secondary)",
+                border: speaking ? "2px solid var(--color-accent-blue)" : "1px solid var(--color-border-tertiary)",
+                boxShadow: "0 2px 8px rgba(0,0,0,0.18)", transition: "border-color 0.3s",
+              }}>
+              <CompanionFace isMale={companionIsMale} speaking={speaking} />
+            </button>
+          </div>
+        )}
         {messages.map((m, i) => (
           <MessageBubble key={m.id} m={m} fontSize={fontSize} ttsSupported={ttsSupported} speak={speak} showTranslation={showTranslation} onRetry={sendMessage} />
         ))}
