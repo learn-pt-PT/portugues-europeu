@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.4.1 -->
+  <!-- version: 3.4.2 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,7 +96,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.4.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.4.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -8809,15 +8809,18 @@ function App() {
       const v = window.speechSynthesis.getVoices();
       if (v.length) {
         setVoices(v);
-        // If Azure is configured, default to Azure voice; otherwise pick best browser voice
-        if (azureKey && azureRegion) {
-          setSelectedVoice({ name: "__azure_raquel__", lang: "pt-PT", azureVoice: "pt-PT-RaquelNeural" });
-        } else {
+        // Browsers (Safari especially) fire voiceschanged more than once, sometimes long after
+        // start-up, so only pick a default when nothing is selected yet. An existing browser-voice
+        // choice is re-matched by name in the refreshed list; an Azure choice is kept as is.
+        setSelectedVoice(prev => {
+          if (prev) return prev.name?.startsWith("__azure") ? prev : (v.find(x => x.name === prev.name) || prev);
+          // If Azure is configured, default to Azure voice; otherwise pick best browser voice
+          if (azureKey && azureRegion) return { name: "__azure_raquel__", lang: "pt-PT", azureVoice: "pt-PT-RaquelNeural" };
           const ptPT = v.find(x => x.lang === "pt-PT");
           const ptBR = v.find(x => x.lang === "pt-BR");
           const anyPt = v.find(x => x.lang.startsWith("pt"));
-          setSelectedVoice(ptPT || ptBR || anyPt || null);
-        }
+          return ptPT || ptBR || anyPt || null;
+        });
       }
     };
     load();
