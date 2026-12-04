@@ -28,10 +28,10 @@ echo Found: python
 echo.
 
 :: Kill any existing server on port 8000
-netstat -an | find "0.0.0.0:8000" >nul 2>&1
+netstat -an | find "127.0.0.1:8000" >nul 2>&1
 if %errorlevel% == 0 (
     echo Port 8000 already in use - killing existing process...
-    for /f "tokens=5" %%a in ('netstat -aon ^| find "0.0.0.0:8000"') do (
+    for /f "tokens=5" %%a in ('netstat -aon ^| find "127.0.0.1:8000"') do (
         taskkill /PID %%a /F >nul 2>&1
     )
     timeout /t 1 /nobreak >nul
@@ -39,11 +39,11 @@ if %errorlevel% == 0 (
 
 :: Start the server in a visible window so errors are readable
 echo Starting Python HTTP server on port 8000...
-start "Portugues Server" cmd /k "python -m http.server 8000"
+start "Portugues Server" cmd /k "python -m http.server 8000 --bind 127.0.0.1"
 timeout /t 3 /nobreak >nul
 
 :: Confirm server is actually listening
-netstat -an | find "0.0.0.0:8000" >nul 2>&1
+netstat -an | find "127.0.0.1:8000" >nul 2>&1
 if %errorlevel% neq 0 (
     echo ERROR: Server does not appear to be running after 3 seconds.
     echo Check the server window for error messages.
