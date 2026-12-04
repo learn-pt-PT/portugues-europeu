@@ -39,6 +39,10 @@ The filename never changes: edit portugues_europeu.html in place. Git history re
 
 Each session starts from the current committed state. A previous session's changes do not authorize further changes in this one.
 
+## GitHub releases
+
+Create a release only when I ask for one. When you do, always fill in both the title and the full release notes without asking me first; never publish a release with an empty or title-only body. Tag the version's own commit (annotated tag vX.Y.Z), use the commit title as the release title, and build the notes from that version's commit message or GitHub descriptions with the sections Changed this session, Not changed, Deferred and Known risks. Put bullet markers on list entries so GitHub renders them as separate lines, and leave out the Co-Authored-By line. A release for an older version gets the label "None" so the newest version keeps "Latest".
+
 ## Skills
 
 AUDIT PROMPT, Mode 1: an audit of the HTML producing a structured multi-group prompt across 8 dimensions with P1–P4 severity tiers. Mode 2, end of session: commit title, extended description, context health check, and a handoff prompt if needed. Triggers: "audit", "run the audit skill", "wrap up", "end of session", "ready to commit", "generate handoff".
