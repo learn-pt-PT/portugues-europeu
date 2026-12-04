@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.4.3 -->
+  <!-- version: 3.5.0 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -92,11 +92,12 @@ const PANELS = [
   { id: "lists", label: "Lists" },
   { id: "verblookup", label: "Conjugator" },
   { id: "vocab", label: "S&H Vocab" },
+  { id: "listening", label: "Listening" },
   { id: "settings", label: "Settings" },
 ];
 
 const APP_META = {
-  version: "3.4.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -4127,7 +4128,7 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
   );
 });
 
-const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSupported, speak, showTranslation, onRetry }) {
+const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSupported, speak, showTranslation, onRetry, onSaveAudio, audioBusy }) {
   if (m._grammarCard && m._grammar) {
     const gt = m._grammar;
     const intro = gt.sections[0];
@@ -4219,6 +4220,13 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
 
   const bubbleStyle = { maxWidth: "80%", alignSelf: m.role === "user" ? "flex-end" : "flex-start", background: m.role === "user" ? "var(--color-background-info)" : "var(--color-background-secondary)", padding: "10px 14px", borderRadius: m.role === "user" ? "18px 18px 4px 18px" : "18px 18px 18px 4px", fontSize: Math.max(16, fontSize), lineHeight: 1.6, whiteSpace: "pre-wrap", color: isAssistant ? "var(--color-accent-blue-chat)" : "var(--color-text-info)" };
 
+  // v3.5.0: record this reply into the Listening library (or open it if already recorded).
+  const saveAudioBtn = (onSaveAudio && !m._retryable) ? (
+    <button onClick={() => !audioBusy && onSaveAudio(m)} disabled={audioBusy}
+      style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: audioBusy ? "wait" : "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
+      aria-label="Record for Listening practice" title="Record for Listening practice (replays from this device)">{audioBusy ? "⏳" : "🎧"}</button>
+  ) : null;
+
   if (isAssistant && endCorrection) {
     return (
       <div style={{ maxWidth: "80%", alignSelf: "flex-start", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -4228,9 +4236,12 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
           {correctionEl}
         </div>
         {ttsSupported && (
+          <div style={{ display: "flex", gap: 2 }}>
           <button onClick={() => speak(m.content)}
             style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
             aria-label="Read aloud" title="Read aloud">🔊</button>
+          {saveAudioBtn}
+          </div>
         )}
       </div>
     );
@@ -4242,9 +4253,12 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
         {isAssistant && translationEl}
       </div>
       {isAssistant && ttsSupported && (
+        <div style={{ display: "flex", gap: 2 }}>
         <button onClick={() => speak(m.content)}
           style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
           aria-label="Read aloud" title="Read aloud">🔊</button>
+        {saveAudioBtn}
+        </div>
       )}
       {m._retryable && onRetry && (
         <button onClick={() => onRetry(m._retryText)}
@@ -8477,6 +8491,493 @@ function findBrowserVoice(lang) {
   return vs.find(x => x.lang === "pt-PT") || vs.find(x => x.lang.startsWith("pt")) || null;
 }
 
+// ── Listening library (v3.5.0) ───────────────────────────────────────────
+// Azure recordings of assistant messages, kept in IndexedDB (database pe_audio) so replays need
+// no network and no tokens. Two stores: "meta" (small, listed) and "audio" (the MP3 bytes, read
+// only when an item is opened). Items not marked Kept are pruned to the newest
+// PE_AUDIO_RECENT_MAX and to PE_AUDIO_RECENT_DAYS since last played; Kept items are deleted only
+// by the user. Sentence timings come from one Azure request: a fixed pause is inserted between
+// sentences and the longest silences in the decoded audio mark the boundaries. (One request per
+// sentence would exceed the free tier's 20 requests a minute.)
+const PE_AUDIO_RECENT_MAX = 20;
+const PE_AUDIO_RECENT_DAYS = 14;
+const PE_AUDIO_GAP_MS = 600;
+
+function peAudioDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("pe_audio", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("audio")) db.createObjectStore("audio", { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+// Runs fn(stores) in one transaction and resolves with fn's request result when it completes.
+async function peAudioTx(storeNames, mode, fn) {
+  const db = await peAudioDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeNames, mode);
+    const stores = storeNames.map(n => tx.objectStore(n));
+    const req = fn(...stores);
+    tx.oncomplete = () => { db.close(); resolve(req ? req.result : undefined); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+  });
+}
+const peAudioMetaAll = () => peAudioTx(["meta"], "readonly", m => m.getAll()).then(r => r || []);
+const peAudioMetaGet = (id) => peAudioTx(["meta"], "readonly", m => m.get(id));
+const peAudioMetaPut = (meta) => peAudioTx(["meta"], "readwrite", m => { m.put(meta); });
+const peAudioGetMp3 = (id) => peAudioTx(["audio"], "readonly", a => a.get(id)).then(r => r ? r.mp3 : null);
+const peAudioSave = (meta, mp3) => peAudioTx(["meta", "audio"], "readwrite", (m, a) => { m.put(meta); a.put({ id: meta.id, mp3 }); });
+const peAudioDelete = (id) => peAudioTx(["meta", "audio"], "readwrite", (m, a) => { m.delete(id); a.delete(id); });
+
+async function peAudioPrune() {
+  const all = await peAudioMetaAll();
+  const cutoff = Date.now() - PE_AUDIO_RECENT_DAYS * 864e5;
+  const recent = all.filter(i => !i.kept).sort((a, b) => b.used - a.used);
+  const doomed = recent.filter((i, idx) => idx >= PE_AUDIO_RECENT_MAX || i.used < cutoff);
+  for (const i of doomed) await peAudioDelete(i.id);
+  return doomed.length;
+}
+
+function peAudioId(text, voice) {
+  let h = 0x811c9dc5;
+  const s = voice + "|" + text;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return "a" + (h >>> 0).toString(36) + s.length.toString(36);
+}
+
+// The Portuguese part of an assistant message, as spoken: no translation (===) or correction
+// block, no markdown markers, no [bracketed] annotations. Paragraph breaks are kept.
+function peSpeakableText(content) {
+  let t = String(content || "");
+  const cut = t.search(/(^|\n)(===|---\s*$|Correction:|Corre[cç][aã]o:)/m);
+  if (cut !== -1) t = t.slice(0, cut);
+  return t.replace(/\[.*?\]/g, "").replace(/[*#_`]/g, "").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
+}
+
+// Splits on . ! ? … (with any closing quotes) followed by a space, and on line breaks.
+// Common PT abbreviations (Sr., Dra., etc.) do not end a sentence.
+const PE_ABBREV = /(^|\s)(sr|sra|srs|sras|dr|dra|drs|prof|profa|eng|arq|d|st|sto|sta|av|etc|ex|n\.º|p\.ex|pág|tel|séc)\.$/i;
+function peSplitSentences(text) {
+  const out = [];
+  for (const para of String(text).split(/\n+/)) {
+    const p = para.trim();
+    if (!p) continue;
+    const re = /[.!?…]+["»”’)\]]*\s+/g;
+    let start = 0, m;
+    while ((m = re.exec(p))) {
+      const end = m.index + m[0].length;
+      const chunk = p.slice(start, end).trim();
+      if (m[0].trim() === "." && PE_ABBREV.test(chunk)) continue;
+      if (chunk) out.push(chunk);
+      start = end;
+    }
+    const rest = p.slice(start).trim();
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+
+async function peSynthesizeSentences(sentences, voiceName, key, region) {
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  const body = sentences.map(esc).join(`<break time='${PE_AUDIO_GAP_MS}ms'/>`);
+  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-PT'><voice name='${voiceName}'>${body}</voice></speak>`;
+  const resp = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: "POST",
+    headers: { "Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3" },
+    body: ssml,
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => "");
+    console.error(`Azure TTS ${resp.status}:`, errText);
+    const err = new Error("azure"); err.status = resp.status; throw err;
+  }
+  return resp.arrayBuffer();
+}
+
+// Returns { duration, times: [{ start, end }] } for each sentence. Boundaries are the N-1 longest
+// interior silences; if too few are found, falls back to splitting the speech by character count.
+async function peSentenceTimes(mp3, sentences) {
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const decoded = await new Ctx(1, 16000, 16000).decodeAudioData(mp3.slice(0));
+  const data = decoded.getChannelData(0), duration = decoded.duration;
+  const hop = Math.round(decoded.sampleRate / 100), n = Math.floor(data.length / hop);
+  const rms = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = i * hop; j < (i + 1) * hop; j++) s += data[j] * data[j];
+    rms[i] = Math.sqrt(s / hop);
+  }
+  const sorted = Array.from(rms).sort((a, b) => a - b);
+  const thresh = Math.max(sorted[Math.floor(n * 0.95)] * 0.03, 1e-4);
+  let first = 0, last = n - 1;
+  while (first < n && rms[first] < thresh) first++;
+  while (last > first && rms[last] < thresh) last--;
+  const runs = [];
+  for (let i = first, runStart = -1; i <= last; i++) {
+    if (rms[i] < thresh) { if (runStart < 0) runStart = i; }
+    else if (runStart >= 0) { if (i - runStart >= 25) runs.push([runStart, i]); runStart = -1; }
+  }
+  const k = sentences.length - 1;
+  const speechStart = Math.max(0, first / 100 - 0.1), speechEnd = Math.min(duration, last / 100 + 0.15);
+  let cuts;
+  if (k <= 0) cuts = [];
+  else if (runs.length >= k) {
+    cuts = runs.slice().sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, k).sort((a, b) => a[0] - b[0])
+      .map(([s, e]) => [s / 100 + 0.12, e / 100 - 0.12]);
+  } else {
+    const total = sentences.reduce((t, s) => t + s.length, 0) || 1;
+    let acc = 0;
+    cuts = sentences.slice(0, -1).map(s => { acc += s.length; const t = speechStart + (speechEnd - speechStart) * acc / total; return [t, t]; });
+  }
+  const times = sentences.map((_, i) => ({ start: i === 0 ? speechStart : cuts[i - 1][1], end: i === k ? speechEnd : cuts[i][0] }));
+  return { duration, times };
+}
+
+const peFmtTime = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const peFmtMB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
+
+function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
+  const audioRef = useRef(null);
+  const urlRef = useRef(null);
+  const pauseTimerRef = useRef(null);
+  const handledRef = useRef(-1);   // sentence whose end was already acted on
+  const settingsRef = useRef({});
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [playing, setPlaying] = useState(false);
+  const [holding, setHolding] = useState(false);   // in a repeat-after-me pause
+  const [cur, setCur] = useState(0);
+  const [time, setTime] = useState(0);
+  const [rate, setRate] = useState(() => ls("pe_listen_rate", 1));
+  const [loop, setLoop] = useState("off");         // off | all | sentence | ab
+  const [pauseFactor, setPauseFactor] = useState(0); // 0 = no pause, else × sentence length
+  const [abT, setAbT] = useState({ a: null, b: null }); // A–B loop markers, in seconds
+  const [confirmDel, setConfirmDel] = useState(false);
+  const sentRefs = useRef([]);
+  const sents = meta.sentences;
+  settingsRef.current = { loop, pauseFactor, abT, rate };
+
+  const idxAt = (t) => { let i = 0; while (i < sents.length - 1 && t >= sents[i + 1].start) i++; return i; };
+  const clearHold = () => { clearTimeout(pauseTimerRef.current); pauseTimerRef.current = null; setHolding(false); };
+
+  useEffect(() => {
+    let cancelled = false;
+    peAudioGetMp3(meta.id).then(mp3 => {
+      if (cancelled) return;
+      if (!mp3) { setLoadError("The audio for this recording is missing."); return; }
+      const url = URL.createObjectURL(new Blob([mp3], { type: "audio/mpeg" }));
+      urlRef.current = url;
+      const a = new Audio(url);
+      a.preservesPitch = true; a.webkitPreservesPitch = true;
+      a.playbackRate = settingsRef.current.rate;
+      audioRef.current = a;
+      setReady(true);
+    }).catch(e => { console.error("Listening load:", e); if (!cancelled) setLoadError("Could not read this recording from storage."); });
+    return () => {
+      cancelled = true;
+      clearTimeout(pauseTimerRef.current);
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+      if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = null; }
+    };
+  }, [meta.id]);
+
+  const seekTo = useCallback((i, autoplay) => {
+    const a = audioRef.current; if (!a) return;
+    clearHold();
+    const j = Math.max(0, Math.min(sents.length - 1, i));
+    a.currentTime = sents[j].start;
+    handledRef.current = -1;
+    setCur(j); setTime(sents[j].start);
+    if (autoplay) a.play().catch(() => {});
+  }, [sents]);
+
+  const seekTime = useCallback((t, autoplay) => {
+    const a = audioRef.current; if (!a) return;
+    clearHold();
+    a.currentTime = Math.max(0, t);
+    handledRef.current = idxAt(t);   // starting mid-sentence: don't act on that sentence's end
+    setCur(idxAt(t)); setTime(t);
+    if (autoplay) a.play().catch(() => {});
+  }, [sents]);
+
+  // Sentence-end logic (repeat-after-me pause, sentence loop, whole loop) and the time-based A–B loop.
+  const check = useCallback(() => {
+    const a = audioRef.current; if (!a || a.paused) return;
+    const t = a.currentTime;
+    const i = idxAt(t);
+    setTime(t);
+    setCur(c => (c === i ? c : i));
+    const { loop, pauseFactor, abT, rate } = settingsRef.current;
+    if (loop === "ab" && abT.a != null && abT.b != null) {
+      // A–B: ignore sentence ends inside the span; at B, optionally pause, then jump back to A.
+      if (t < abT.b || pauseTimerRef.current) return;
+      if (pauseFactor > 0) {
+        a.pause();
+        setHolding(true);
+        pauseTimerRef.current = setTimeout(() => { pauseTimerRef.current = null; setHolding(false); seekTime(abT.a, true); }, (abT.b - abT.a) * pauseFactor * 1000 / rate);
+      } else seekTime(abT.a, true);
+      return;
+    }
+    const s = sents[i];
+    if (t < s.end - 0.03 || handledRef.current === i) return;
+    handledRef.current = i;
+    const next = loop === "sentence" ? i : (i === sents.length - 1 && loop === "all") ? 0 : -1;
+    const resume = () => { if (next >= 0) seekTo(next, true); else { handledRef.current = i; setHolding(false); a.play().catch(() => {}); } };
+    if (pauseFactor > 0) {
+      a.pause();
+      setHolding(true);
+      pauseTimerRef.current = setTimeout(() => { pauseTimerRef.current = null; setHolding(false); resume(); }, (s.end - s.start) * pauseFactor * 1000 / rate);
+    } else if (next >= 0) seekTo(next, true);
+  }, [sents, seekTo, seekTime]);
+
+  useEffect(() => {
+    const a = audioRef.current; if (!a) return;
+    let raf = 0;
+    const loopFn = () => { check(); raf = requestAnimationFrame(loopFn); };
+    const onPlay = () => { setPlaying(true); raf = requestAnimationFrame(loopFn); peAudioMetaGet(meta.id).then(m => { if (m) peAudioMetaPut({ ...m, used: Date.now() }); }).catch(() => {}); };
+    const onPause = () => { setPlaying(false); cancelAnimationFrame(raf); };
+    const onEnded = () => {
+      setPlaying(false); cancelAnimationFrame(raf);
+      const { loop, abT } = settingsRef.current;
+      if (pauseTimerRef.current) return;   // a repeat pause is running; it decides what comes next
+      if (loop === "all") seekTo(0, true);
+      else if (loop === "ab" && abT.a != null && abT.b != null) seekTime(abT.a, true);
+      else if (loop === "sentence") seekTo(sents.length - 1, true);
+    };
+    a.addEventListener("play", onPlay); a.addEventListener("pause", onPause); a.addEventListener("ended", onEnded); a.addEventListener("timeupdate", check);
+    return () => { cancelAnimationFrame(raf); a.removeEventListener("play", onPlay); a.removeEventListener("pause", onPause); a.removeEventListener("ended", onEnded); a.removeEventListener("timeupdate", check); };
+  }, [ready, check, seekTo, seekTime, meta.id, sents.length]);
+
+  useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = rate; lsSet("pe_listen_rate", rate); }, [rate]);
+  useEffect(() => { sentRefs.current[cur]?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [cur]);
+
+  const togglePlay = () => {
+    const a = audioRef.current; if (!a) return;
+    if (holding) { clearHold(); return; }
+    if (a.paused) {
+      const { a: A, b: B } = abT;
+      if (loop === "ab" && A != null && B != null && (a.currentTime < A - 0.05 || a.currentTime >= B)) seekTime(A, false);
+      else if (a.ended) seekTo(0, false);
+      a.play().catch(() => {});
+    } else a.pause();
+  };
+  // A–B markers. People press a beat late, so A starts AB_LEAD seconds before the press.
+  const AB_LEAD = 0.25, AB_MIN = 0.3;
+  const setMarkA = () => {
+    const t = audioRef.current?.currentTime ?? 0;
+    const A = Math.max(0, t - AB_LEAD);
+    setAbT(({ b }) => ({ a: A, b: b != null && b > A + AB_MIN ? b : null }));
+  };
+  const setMarkB = () => {
+    const t = audioRef.current?.currentTime ?? 0;
+    if (abT.a == null) return;
+    const B = Math.min(meta.duration, Math.max(t, abT.a + AB_MIN));
+    setAbT({ a: abT.a, b: B });
+    seekTime(abT.a, true);   // start looping straight away
+  };
+  const nudge = (which, d) => setAbT(({ a, b }) => {
+    if (which === "a" && a != null) return { a: Math.max(0, Math.min(a + d, b != null ? b - AB_MIN : meta.duration)), b };
+    if (which === "b" && b != null) return { a, b: Math.min(meta.duration, Math.max(b + d, (a ?? 0) + AB_MIN)) };
+    return { a, b };
+  });
+  const fmtT = (t) => { const m = Math.floor(t / 60), sec = t - m * 60; return m + ":" + sec.toFixed(1).padStart(4, "0"); };
+  const download = () => {
+    if (!urlRef.current) return;
+    const d = new Date(meta.created);
+    const slug = meta.title.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "gravacao";
+    const a = document.createElement("a");
+    a.href = urlRef.current;
+    a.download = `pt-PT_${slug}_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.mp3`;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  const small = Math.max(11, fontSize - 3);
+  const btn = (active) => ({ fontSize: Math.max(12, fontSize - 2), padding: "5px 10px", borderRadius: 6, cursor: "pointer", border: active ? "1px solid var(--color-accent-blue)" : "1px solid var(--color-border-tertiary)", background: active ? "var(--color-background-info)" : "var(--color-background-primary)", color: active ? "var(--color-accent-blue)" : "var(--color-text-primary)" });
+  const label = { fontSize: small, color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6 };
+
+  if (loadError) return <p style={{ color: "var(--color-text-danger)", fontSize }}>{loadError}</p>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, background: "var(--color-background-primary)", border: "1px solid var(--color-border-tertiary)", borderRadius: 10, padding: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <button style={btn(false)} disabled={!ready} onClick={() => seekTo(cur - 1, playing)} aria-label="Previous sentence" title="Previous sentence">⏮</button>
+        <button style={{ ...btn(playing || holding), minWidth: 54, fontWeight: 600 }} disabled={!ready} onClick={togglePlay} aria-label={playing || holding ? "Pause" : "Play"}>{holding ? "⏸ …" : playing ? "⏸" : "▶"}</button>
+        <button style={btn(false)} disabled={!ready} onClick={() => seekTo(cur + 1, playing)} aria-label="Next sentence" title="Next sentence">⏭</button>
+        <button style={btn(false)} disabled={!ready} onClick={() => seekTo(cur, true)} aria-label="Replay this sentence" title="Replay this sentence">↻ Sentence</button>
+        <span style={{ fontSize: small, color: "var(--color-text-tertiary)", fontFamily: "var(--font-mono)" }}>{peFmtTime(time)} / {peFmtTime(meta.duration)} · {cur + 1}/{sents.length}</span>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <label style={label}>Speed
+          <input type="range" min="0.5" max="1.5" step="0.05" value={rate} onChange={e => setRate(parseFloat(e.target.value))} aria-label="Playback speed" style={{ width: 110 }} />
+          <span style={{ fontFamily: "var(--font-mono)", minWidth: 40 }}>{rate.toFixed(2)}×</span>
+        </label>
+        <label style={label}>Loop
+          <select value={loop} onChange={e => { setLoop(e.target.value); handledRef.current = -1; }} style={{ fontSize: small }}>
+            <option value="off">Off</option>
+            <option value="all">Whole recording</option>
+            <option value="sentence">This sentence</option>
+            <option value="ab">A to B (any stretch)</option>
+          </select>
+        </label>
+        <label style={label} title="After each sentence, pause long enough to say it yourself">Repeat pause
+          <select value={pauseFactor} onChange={e => setPauseFactor(parseFloat(e.target.value))} style={{ fontSize: small }}>
+            <option value="0">Off</option>
+            <option value="1">1× sentence</option>
+            <option value="1.5">1.5× sentence</option>
+          </select>
+        </label>
+      </div>
+      {loop === "ab" && (() => {
+        const nb = { ...btn(false), padding: "3px 7px", fontFamily: "var(--font-mono)" };
+        const mark = { fontFamily: "var(--font-mono)", minWidth: 52, color: "var(--color-text-primary)" };
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: small, color: "var(--color-text-secondary)", background: "var(--color-background-secondary)", borderRadius: 8, padding: "8px 10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <button style={btn(abT.a != null)} disabled={!ready} onClick={setMarkA} title="Press as the first word starts">Set A</button>
+              <span style={mark}>{abT.a != null ? fmtT(abT.a) : "—"}</span>
+              <button style={nb} disabled={abT.a == null} onClick={() => nudge("a", -0.1)} aria-label="Move A 0.1 seconds earlier">−</button>
+              <button style={nb} disabled={abT.a == null} onClick={() => nudge("a", 0.1)} aria-label="Move A 0.1 seconds later">+</button>
+              <span style={{ width: 10 }} />
+              <button style={btn(abT.b != null)} disabled={!ready || abT.a == null} onClick={setMarkB} title="Press just after the last word ends">Set B</button>
+              <span style={mark}>{abT.b != null ? fmtT(abT.b) : "—"}</span>
+              <button style={nb} disabled={abT.b == null} onClick={() => nudge("b", -0.1)} aria-label="Move B 0.1 seconds earlier">−</button>
+              <button style={nb} disabled={abT.b == null} onClick={() => nudge("b", 0.1)} aria-label="Move B 0.1 seconds later">+</button>
+              {(abT.a != null || abT.b != null) && <button style={{ ...btn(false), marginLeft: "auto" }} onClick={() => setAbT({ a: null, b: null })}>Clear</button>}
+            </div>
+            <span>
+              {abT.a == null ? "Play, and press Set A as the first word you want begins."
+                : abT.b == null ? "Now press Set B just after the last word you want."
+                : `Looping ${fmtT(abT.a)} – ${fmtT(abT.b)} (${(abT.b - abT.a).toFixed(1)} s). Use − and + to trim either end by 0.1 s.`}
+            </span>
+          </div>
+        );
+      })()}
+      <div style={{ maxHeight: 320, overflowY: "auto", lineHeight: 1.7, fontSize: Math.max(15, fontSize), color: "var(--color-text-primary)", padding: "4px 2px" }}>
+        {sents.map((s, i) => {
+          const inAb = loop === "ab" && abT.a != null && abT.b != null && s.end > abT.a && s.start < abT.b;
+          return (
+            <span key={i} ref={el => (sentRefs.current[i] = el)} onClick={() => seekTo(i, true)} title="Play from here"
+              role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); seekTo(i, true); } }}
+              style={{ cursor: "pointer", padding: "1px 2px", borderRadius: 4, background: i === cur ? "var(--color-background-info)" : inAb ? "var(--color-background-secondary)" : "transparent", color: i === cur ? "var(--color-accent-blue)" : undefined, fontWeight: i === cur ? 600 : 400 }}>
+              {s.text}{" "}
+            </span>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--color-border-tertiary)", paddingTop: 10 }}>
+        <button style={btn(meta.kept)} onClick={onToggleKeep} title={meta.kept ? "Kept until you delete it" : "Keep: never removed automatically"}>{meta.kept ? "★ Kept" : "☆ Keep"}</button>
+        <button style={btn(false)} disabled={!ready} onClick={download}>⬇ Download MP3</button>
+        {!confirmDel ? (
+          <button style={{ ...btn(false), marginLeft: "auto", color: "var(--color-text-danger)" }} onClick={() => setConfirmDel(true)}>Delete</button>
+        ) : (
+          <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, fontSize: small, color: "var(--color-text-danger)" }}>
+            Delete this recording? This can't be undone.
+            <button style={{ ...btn(false), color: "var(--color-text-danger)", borderColor: "var(--color-text-danger)" }} onClick={onDelete}>Delete</button>
+            <button style={btn(false)} onClick={() => setConfirmDel(false)}>Cancel</button>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ListeningPanel({ fontSize, openId, refreshKey, azureReady, onHelp }) {
+  const [items, setItems] = useState(null);
+  const [selId, setSelId] = useState(openId || null);
+  const [err, setErr] = useState("");
+  const reload = useCallback(async () => {
+    try { await peAudioPrune(); setItems(await peAudioMetaAll()); setErr(""); }
+    catch (e) { console.error("Listening library:", e); setItems([]); setErr("The recordings store could not be opened (private browsing can block it)."); }
+  }, []);
+  useEffect(() => { reload(); }, [reload, refreshKey]);
+  useEffect(() => { if (openId) setSelId(openId); }, [openId, refreshKey]);
+
+  const list = (items || []).slice().sort((a, b) => (b.kept - a.kept) || (b.used - a.used));
+  const sel = list.find(i => i.id === selId) || null;
+  const totalBytes = list.reduce((t, i) => t + (i.bytes || 0), 0);
+  const keptCount = list.filter(i => i.kept).length;
+  const small = Math.max(11, fontSize - 3);
+
+  const toggleKeep = async (item) => { await peAudioMetaPut({ ...item, kept: !item.kept, used: Date.now() }); reload(); };
+  const remove = async (item) => { await peAudioDelete(item.id); if (selId === item.id) setSelId(null); reload(); };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 820 }}>
+      <div>
+        <p style={{ fontSize: Math.max(15, fontSize + 1), fontWeight: 700, margin: 0, color: "var(--color-text-primary)" }}>🎧 Listening</p>
+        <p style={{ fontSize: small, color: "var(--color-text-tertiary)", margin: "4px 0 0", lineHeight: 1.5 }}>
+          Press 🎧 under any reply to record it. Replays come from this device and cost nothing; ★ Kept recordings stay until you delete them.
+          {!azureReady && " Recording needs an Azure key and region (⚙ Settings)."}
+          {onHelp && <>{" "}<button onClick={onHelp} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--color-accent-blue)", textDecoration: "underline", fontSize: "inherit" }}>How it works</button></>}
+        </p>
+      </div>
+      {err && <p style={{ color: "var(--color-text-danger)", fontSize: small, margin: 0 }}>{err}</p>}
+      {items && list.length === 0 && !err && <p style={{ fontSize, color: "var(--color-text-secondary)", margin: 0 }}>No recordings yet.</p>}
+      {list.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <p style={{ fontSize: small, color: "var(--color-text-tertiary)", margin: 0 }}>{list.length} recording{list.length === 1 ? "" : "s"} ({keptCount} kept) · {peFmtMB(totalBytes)}</p>
+          {list.map(i => (
+            <button key={i.id} onClick={() => setSelId(s => (s === i.id ? null : i.id))}
+              style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 10px", borderRadius: 8, cursor: "pointer", fontSize: Math.max(13, fontSize - 1), border: i.id === selId ? "1px solid var(--color-accent-blue)" : "1px solid var(--color-border-tertiary)", background: i.id === selId ? "var(--color-background-info)" : "var(--color-background-primary)", color: "var(--color-text-primary)" }}>
+              <span style={{ color: i.kept ? "var(--color-accent-amber)" : "var(--color-text-tertiary)" }}>{i.kept ? "★" : "☆"}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.title}</span>
+              <span style={{ fontSize: small, color: "var(--color-text-tertiary)", fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>{i.level ? i.level + " · " : ""}{peFmtTime(i.duration)} · {new Date(i.created).toLocaleDateString()}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {sel && <PracticePlayer key={sel.id} meta={sel} fontSize={fontSize} onToggleKeep={() => toggleKeep(sel)} onDelete={() => remove(sel)} />}
+    </div>
+  );
+}
+
+// ── Help: How-to sections (v3.5.0) ──────────────────────────────────────
+// Every How-to explanation in the app lives here. Add a section by adding an entry:
+// id (stable, used to open Help at that section), title, and body(fontSize) returning JSX.
+const HELP_SECTIONS = [
+  { id: "record", title: "Record a story for listening practice", body: () => (<>
+    <p>Write or choose an English text (a three-minute story is about 2,500 characters), set the level (A1–B2+) at the top, and paste the whole text into the chat with a request such as “Translate this into natural spoken European Portuguese at my level.” The box takes up to 6,000 characters and keeps your paragraphs. Shift+Enter starts a new line; Enter sends.</p>
+    <p>Under the reply, press <b>🎧</b>. The Portuguese part of the reply (not the English translation or any correction) is recorded once with the Azure voice and opens in the <b>🎧 Listening</b> tab. Pressing 🎧 again on the same reply opens the saved recording instead of recording it again.</p>
+    <p>Recording needs an Azure key and region in ⚙ Settings; the device voice cannot be recorded. The voice used is the one selected when you press 🎧. 🔊 still reads a reply aloud without saving anything.</p>
+  </>) },
+  { id: "player", title: "Practise with the player: speed, loops and shadowing", body: () => (<>
+    <p><b>▶ / ⏸</b> play and pause. <b>⏮ ⏭</b> move one sentence back or forward; <b>↻ Sentence</b> replays the current one. Click any sentence in the text to play from there; the sentence being spoken is highlighted.</p>
+    <p><b>Speed</b> runs from 0.5× to 1.5× without changing the pitch, and is remembered. Slowing down costs nothing: the same recording is played more slowly, not recorded again.</p>
+    <p><b>Loop</b>: Whole recording, This sentence, or A to B (any stretch), which can be a single phrase or a few words.</p>
+    <p><b>Looping a few words (A to B)</b>: choose “A to B (any stretch)”, press ▶, and press <b>Set A</b> as the first word you want begins; A is placed a quarter of a second before your press, because everyone presses a beat late. Press <b>Set B</b> just after the last word ends; the loop starts at once. If a word is clipped or extra sound creeps in, use <b>−</b> and <b>+</b> beside A or B to move that end by 0.1 second while it loops. The sentences the loop touches are shaded. <b>Clear</b> removes both marks. The loop is timed by ear, because the voice service gives no timing for individual words.</p>
+    <p><b>Repeat pause</b> stops after each sentence for as long as the sentence lasts (1×) or half again (1.5×), so you can say it back. For shadowing (speaking along with the voice), leave it off, choose a comfortable speed, and loop a few sentences until you can match the rhythm, then widen the loop.</p>
+    <p><b>⬇ Download MP3</b> saves a copy for other players or your phone.</p>
+  </>) },
+  { id: "library", title: "How recordings are kept and cleaned up", body: () => (<>
+    <p>Recordings are stored in this browser on this device, so replays need no internet and cost nothing. They are not synced: recordings made on the computer do not appear on the phone.</p>
+    <p>Unkept recordings (☆) are removed automatically after {PE_AUDIO_RECENT_DAYS} days without being played, or when there are more than {PE_AUDIO_RECENT_MAX}, oldest first. Press <b>☆ Keep</b> to make one <b>★ Kept</b>: it is never removed automatically, only when you press Delete and confirm. Press ★ Kept again to hand it back to automatic clean-up.</p>
+    <p>A three-minute recording is about 2 MB. Clearing the browser’s site data deletes all recordings, and Safari on iPhone may clear data for sites not visited for several weeks, so download anything you cannot afford to lose.</p>
+  </>) },
+  { id: "tokens", title: "Long chats and token cost", body: () => (<>
+    <p>Each message sends the whole conversation back to Claude, so every reply costs a little more than the last. Repeated parts are charged at a reduced rate while you keep chatting, but that discount lapses after about five minutes of inactivity.</p>
+    <p>When a reply re-reads about 10,000 tokens or more, a reminder appears above the message box. The best moment to press <b>Clear chat</b> (or ↺ Clear) is when you change topic. Clearing does not touch saved recordings, your settings or your lists. “Not now” hides the reminder until the conversation doubles in size.</p>
+    <p>Recordings themselves use no Claude tokens: only the translation does. Each 🎧 recording is one Azure request, and replays use none.</p>
+  </>) },
+];
+
+function HelpContent({ fontSize, openId }) {
+  const body = { fontSize: Math.max(13, fontSize - 1), color: "var(--color-text-secondary)", lineHeight: 1.6 };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {HELP_SECTIONS.map(s => (
+        <details key={s.id} open={openId ? s.id === openId : undefined}
+          style={{ border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", padding: "8px 12px", background: "var(--color-background-secondary)" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: Math.max(14, fontSize), color: "var(--color-text-primary)" }}>{s.title}</summary>
+          <div style={{ ...body, marginTop: 6, display: "flex", flexDirection: "column", gap: 8 }}>{s.body(fontSize)}</div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 // ── Companion avatar animation (v3.4.0) ─────────────────────────────────
 // Shared between the TTS code in App and CompanionFace, which reads it every animation frame.
 // audio/env: the Azure clip now playing and its loudness envelope. flapAt: time of the last
@@ -8663,6 +9164,10 @@ function App() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [streamText, setStreamText] = useState(""); // chat reply text as it streams in; shown in the typing bubble until complete
+  const [costSnooze, setCostSnooze] = useState(10000); // v3.5.0: long-chat reminder shows once a reply re-reads this many tokens
+  const [listenOpenId, setListenOpenId] = useState(null);   // v3.5.0: recording to open in the Listening panel
+  const [listenRefresh, setListenRefresh] = useState(0);
+  const [audioBusyId, setAudioBusyId] = useState(null);     // message id being recorded
   const [lastUsage, setLastUsage] = useState(null); // { input_tokens, output_tokens } from last successful chat response
   const [rpOpen, setRpOpen] = useState(false);           // roleplay launcher expanded
   const [rpScenario, setRpScenario] = useState("");       // user-typed scenario
@@ -8719,6 +9224,12 @@ function App() {
   const panelTriggerRef = useRef(null); // P5-5: stores last-clicked panel button for focus return on close
   const closeAbout = useCallback(() => { setAboutOpen(false); setTimeout(() => aboutTriggerRef.current?.focus(), 0); }, []);
   useFocusTrap(aboutModalRef, aboutOpen, closeAbout);
+  // v3.5.0: Help dialog. helpOpen is false or the id of the HELP_SECTIONS entry to open ("" = all closed).
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpModalRef = useRef(null);
+  const helpTriggerRef = useRef(null);
+  const closeHelp = useCallback(() => { setHelpOpen(false); setTimeout(() => helpTriggerRef.current?.focus(), 0); }, []);
+  useFocusTrap(helpModalRef, helpOpen !== false, closeHelp);
 
   // Register the lsSet error callback so storage-full warnings surface as
   // a React-rendered banner rather than raw DOM manipulation (C-12 resolved).
@@ -9060,6 +9571,43 @@ function App() {
     setSpeaking(false);
   }, []);
 
+  // v3.5.0: record an assistant reply into the Listening library, or open the existing recording.
+  const saveAudio = useCallback(async (m) => {
+    if (!azureKey || !azureRegion) { setTtsNotice("Recording needs the Azure voice: add your Azure key and region in Settings."); return; }
+    const text = peSpeakableText(m.content);
+    const sentences = peSplitSentences(text);
+    if (!sentences.length) return;
+    const voice = selectedVoiceRef.current?.azureVoice || "pt-PT-RaquelNeural";
+    const id = peAudioId(sentences.join(" "), voice);
+    setAudioBusyId(m.id);
+    try {
+      const existing = await peAudioMetaGet(id);
+      if (!existing) {
+        const mp3 = await peSynthesizeSentences(sentences, voice, azureKey, azureRegion);
+        const { duration, times } = await peSentenceTimes(mp3, sentences);
+        const first = sentences[0];
+        const now = Date.now();
+        await peAudioSave({
+          id, created: now, used: now, kept: false, voice, level,
+          title: first.length > 70 ? first.slice(0, 67) + "…" : first,
+          sentences: sentences.map((s, i) => ({ text: s, start: times[i].start, end: times[i].end })),
+          duration, bytes: mp3.byteLength,
+        }, mp3);
+        try { navigator.storage?.persist?.(); } catch (e) {}
+      }
+      setTtsNotice("");
+      setListenOpenId(id);
+      setListenRefresh(r => r + 1);
+      setActivePanel("listening");
+    } catch (e) {
+      console.error("Recording failed:", e);
+      const st = e && e.status;
+      setTtsNotice(st ? `Recording failed (Azure ${st}${st === 401 ? ", check the key and region" : st === 429 ? ", too many requests: wait a minute" : st === 400 ? ", text may be too long for one recording" : ""}).` : "Recording failed: Azure unreachable or the audio could not be stored.");
+    } finally {
+      setAudioBusyId(null);
+    }
+  }, [azureKey, azureRegion, level]);
+
   // Shared TTS helper for list tabs. Routes through Azure if key+region set and lang is pt-PT or en-*.
   const speakListPT = useCallback(async (text, lang = "pt-PT") => {
     if (!text) return;
@@ -9159,7 +9707,7 @@ function App() {
     // Use DOM value as authoritative text source — bypasses React state render lag.
     const domText = (inputRef.current?.value || "").trim();
     const rawText = overrideText || domText;
-    const text = rawText.replace(/[\x00-\x1F\x7F]/g, "").trim().replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '').trim();
+    const text = rawText.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, "").trim().replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '').trim();
     // If we exit early (no text, or already loading), ensure enviarStopRef
     // is cleared so future onend events are not silently suppressed.
     if (!rawText.trim() || loading) { enviarStopRef.current = false; return; }
@@ -9215,7 +9763,7 @@ function App() {
         },
         signal: chatController.signal,
         body: JSON.stringify({
-          model: CHAT_MODEL, max_tokens: 1000,
+          model: CHAT_MODEL, max_tokens: 4000,
           stream: true, // show the reply as it is written instead of after it is finished
           cache_control: { type: "ephemeral" }, // cache system prompt + history between turns (cheaper, faster)
           system: systemPrompt,
@@ -9756,7 +10304,7 @@ function App() {
                 style={{ position: "absolute", top: 1, right: 1, width: 6, height: 6, borderRadius: "50%", background: "var(--color-accent-amber-indicator)", pointerEvents: "none" }} />
             )}
           </div>
-          <button style={{ ...toolBtn(false, fontSize), marginLeft: 4, color: "var(--color-accent-green-mid)", background: "var(--color-background-green)", border: "1px solid var(--color-border-green)", borderRadius: 6, fontSize: Math.max(11, fontSize - 3) }} onClick={() => { chatAbortRef.current?.abort(); setMessages([]); setLastUsage(null); setRpCorpus(null); }}>↺ Clear</button>
+          <button style={{ ...toolBtn(false, fontSize), marginLeft: 4, color: "var(--color-accent-green-mid)", background: "var(--color-background-green)", border: "1px solid var(--color-border-green)", borderRadius: 6, fontSize: Math.max(11, fontSize - 3) }} onClick={() => { chatAbortRef.current?.abort(); setMessages([]); setLastUsage(null); setRpCorpus(null); setCostSnooze(10000); }}>↺ Clear</button>
           <button title="Collapse header" aria-label="Collapse header" style={{ ...toolBtn(false, fontSize), marginLeft: 4, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => { setHeaderCollapsed(true); try { localStorage.setItem("pe_header_collapsed", "true"); } catch(e) {} }}>▲ Collapse</button>
           {isNarrow && !companionOpen && (
             <button title="Show companion" aria-label="Show companion panel" style={{ ...toolBtn(false, fontSize), marginLeft: 4, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => setCompanionOpen(true)}>👤</button>
@@ -9958,7 +10506,7 @@ function App() {
             transition: "color 0.15s, border-color 0.15s",
             marginBottom: -1,
           };
-          const label = isSettings ? `⚙ ${p.label}` : p.id === "lists" ? `☰ ${p.label}` : p.label;
+          const label = isSettings ? `⚙ ${p.label}` : p.id === "lists" ? `☰ ${p.label}` : p.id === "listening" ? `🎧 ${p.label}` : p.label;
           return (
             <button
               key={p.id}
@@ -9977,8 +10525,12 @@ function App() {
           );
         })}
         <button
-          ref={aboutTriggerRef}
+          ref={helpTriggerRef}
           style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: 400, padding: "10px 14px", background: "transparent", border: "none", borderBottom: "2px solid transparent", color: "var(--color-text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", outline: "none", whiteSpace: "nowrap", marginBottom: -1, marginLeft: "auto" }}
+          onClick={() => setHelpOpen("")}>? Help</button>
+        <button
+          ref={aboutTriggerRef}
+          style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: 400, padding: "10px 14px", background: "transparent", border: "none", borderBottom: "2px solid transparent", color: "var(--color-text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", outline: "none", whiteSpace: "nowrap", marginBottom: -1 }}
           onClick={() => setAboutOpen(true)}>ℹ About</button>
       </div>
       {/* Roleplay panel — expands below Lists bar when toggle is active */}
@@ -11007,6 +11559,13 @@ function App() {
         </div>
       )}
 
+      {/* Listening panel (v3.5.0) */}
+      {activePanel === "listening" && (
+        <div style={listPanelStyle}>
+          <ListeningPanel fontSize={fontSize} openId={listenOpenId} refreshKey={listenRefresh} azureReady={!!(azureKey && azureRegion)} onHelp={() => setHelpOpen("record")} />
+        </div>
+      )}
+
       {/* S&H Vocab panel */}
       {activePanel === "vocab" && (
         <div style={{ ...listPanelStyle, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -11149,7 +11708,7 @@ function App() {
       )}
 
       {/* Chat messages */}
-      <div style={{ flex: 1, overflowY: "auto", padding: 16, display: (activePanel === "lists" || activePanel === "verblookup" || activePanel === "vocab" || activePanel === "settings") ? "none" : "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: 16, display: (activePanel === "lists" || activePanel === "verblookup" || activePanel === "vocab" || activePanel === "listening" || activePanel === "settings") ? "none" : "flex", flexDirection: "column", gap: 12 }}>
         {/* Phones: small floating companion portrait instead of the 170 px sidebar. Sticky with zero
             height, so it stays in the top-right corner while the chat scrolls under it. Tap to hide. */}
         {companionOpen && isNarrow && (
@@ -11169,20 +11728,39 @@ function App() {
           </div>
         )}
         {messages.map((m, i) => (
-          <MessageBubble key={m.id} m={m} fontSize={fontSize} ttsSupported={ttsSupported} speak={speak} showTranslation={showTranslation} onRetry={sendMessage} />
+          <MessageBubble key={m.id} m={m} fontSize={fontSize} ttsSupported={ttsSupported} speak={speak} showTranslation={showTranslation} onRetry={sendMessage} onSaveAudio={saveAudio} audioBusy={audioBusyId === m.id} />
         ))}
         {loading && <div style={{ alignSelf: "flex-start", background: "var(--color-background-secondary)", padding: "10px 14px", borderRadius: "18px 18px 18px 4px", fontSize: streamText ? fontSize : Math.max(12, fontSize - 2), color: streamText ? "var(--color-text-primary)" : "var(--color-text-tertiary)", whiteSpace: "pre-wrap", maxWidth: "85%", lineHeight: 1.5 }}>{streamText ? streamText.replace(/(^|\n)===[\s\S]*$/, "").replace(/\*\*/g, "") : "A escrever…"} {/* Intentional Portuguese — reinforces immersion for the learner */}</div>}
         <div ref={bottomRef} />
       </div>
 
       {/* Footer */}
-      {(activePanel !== "lists" && activePanel !== "verblookup" && activePanel !== "vocab" && activePanel !== "settings") && (
+      {(activePanel !== "lists" && activePanel !== "verblookup" && activePanel !== "vocab" && activePanel !== "listening" && activePanel !== "settings") && (
       <div style={{ padding: "10px 16px", borderTop: "1px solid var(--color-border-tertiary)", display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
         {!apiKey && (
           <div style={{ padding: "6px 10px", background: "var(--color-background-warning)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-warning)" }}>
             ⚠ No API key — open <strong>⚙ Settings</strong> and paste your Anthropic key to start chatting.
           </div>
         )}
+        {/* Long-chat reminder (v3.5.0): every message re-sends the whole conversation, so each reply
+            costs more as the chat grows. "Not now" hides it until the size doubles. */}
+        {lastUsage && !loading && (lastUsage.input_tokens + lastUsage.output_tokens) >= costSnooze && (() => {
+          const total = lastUsage.input_tokens + lastUsage.output_tokens;
+          const approx = (Math.round(total / 1000) * 1000).toLocaleString();
+          return (
+            <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "7px 10px", background: "var(--color-background-info)", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-primary)", lineHeight: 1.45 }}>
+              <span style={{ flex: 1, minWidth: 200 }}>
+                <strong>This chat is getting long.</strong> Each reply now re-reads about {approx} tokens of conversation. If you're changing topic, start fresh. Saved recordings are kept.
+              </span>
+              <span style={{ display: "flex", gap: 6 }}>
+                <button style={{ ...toolBtn(false, fontSize), borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-accent-green-mid)", background: "var(--color-background-green)", border: "1px solid var(--color-border-green)" }}
+                  onClick={() => { chatAbortRef.current?.abort(); setMessages([]); setLastUsage(null); setRpCorpus(null); setCostSnooze(10000); }}>Clear chat</button>
+                <button style={{ ...toolBtn(false, fontSize), borderRadius: 6, fontSize: Math.max(11, fontSize - 3) }}
+                  onClick={() => setCostSnooze(total * 2)}>Not now</button>
+              </span>
+            </div>
+          );
+        })()}
         {/* Voice controls row */}
         <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           {/* Mic button */}
@@ -11273,10 +11851,10 @@ function App() {
               aria-label="Mensagem"
               style={{ flex: 1, fontSize, padding: "8px 14px", border: "1px solid var(--color-border-tertiary)", borderRadius: 10, resize: "none", background: "var(--color-background-primary)", color: "var(--color-text-primary)", lineHeight: 1.5, minHeight: 38, maxHeight: 120, fontFamily: "var(--font-sans)", outline: "none", overflowY: "auto", transition: "border-color 0.15s" }}
               rows={1} placeholder="Type or use 🎤 to speak…"
-              maxLength={500}
+              maxLength={6000}
               value={input}
               onChange={e => {
-                const clean = e.target.value.replace(/[\x00-\x1F\x7F]/g, "");
+                const clean = e.target.value.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, ""); // keeps line breaks (\x0A) so pasted paragraphs survive
                 setInput(clean);
                 finalTranscriptRef.current = clean;
                 // Auto-grow: reset to auto so scrollHeight reflects the content, then clamp to maxHeight.
@@ -11290,12 +11868,27 @@ function App() {
               onClick={() => sendMessage()} disabled={loading || (!input.trim() && !listening)}>Enviar</button>
           </div>
           {input.length > 0 && (
-            <div style={{ textAlign: "right", fontSize: Math.max(10, fontSize - 5), color: input.length >= 450 ? "var(--color-text-danger)" : "var(--color-text-tertiary)", paddingRight: 2 }}>
-              {input.length} / 500
+            <div style={{ textAlign: "right", fontSize: Math.max(10, fontSize - 5), color: input.length >= 5500 ? "var(--color-text-danger)" : "var(--color-text-tertiary)", paddingRight: 2 }}>
+              {input.length.toLocaleString()} / 6,000
             </div>
           )}
         </div>
       </div>
+      )}
+
+      {/* Help modal (v3.5.0): How-to sections from HELP_SECTIONS */}
+      {helpOpen !== false && (
+        <div role="presentation" onClick={closeHelp}
+          style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div ref={helpModalRef} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Help"
+            style={{ background: "var(--color-background-primary)", borderRadius: "var(--border-radius-lg)", boxShadow: "0 16px 48px rgba(0,0,0,0.3)", width: "min(640px, 94vw)", maxHeight: "86dvh", overflowY: "auto", padding: "24px 24px 20px", position: "relative", color: "var(--color-text-primary)", fontFamily: "var(--font-sans)" }}>
+            <button onClick={closeHelp} aria-label="Close Help"
+              style={{ position: "absolute", top: 14, right: 16, background: "transparent", border: "none", fontSize: Math.max(16, fontSize + 4), cursor: "pointer", color: "var(--color-text-tertiary)", lineHeight: 1 }}>✕</button>
+            <p style={{ fontSize: Math.max(16, fontSize + 4), fontWeight: 700, margin: "0 0 4px" }}>Help</p>
+            <p style={{ fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", margin: "0 0 14px" }}>How to use the app. Click a heading to open it.</p>
+            <HelpContent fontSize={fontSize} openId={helpOpen || null} />
+          </div>
+        </div>
       )}
 
       {/* About modal */}
