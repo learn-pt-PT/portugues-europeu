@@ -10,11 +10,13 @@ I am technically experienced, so skip the basics. I am an intermediate European 
 
 ## Architecture: read before touching the file
 
-React 18.2.0, ReactDOM 18.2.0 and Babel standalone 7.23.2 load from cdnjs.cloudflare.com as `<script defer>` tags with integrity hashes. They are not inlined, and must not be inlined.
+React 18.2.0 and ReactDOM 18.2.0 load from cdnjs.cloudflare.com as `<script defer>` tags with integrity hashes. Babel standalone 7.23.2 also comes from cdnjs with its integrity hash, but is loaded on demand by the app loader (below), not as a tag in `<head>`. None of the three is inlined, and none must be inlined.
 
-The entire app is one `<script type="text/babel">` block, transpiled in the browser by Babel and bounded by the comment `// ===== END OF JSX CODE =====`. The App component must not use `export default`. The script must end with `ReactDOM.createRoot(document.getElementById('root')).render(<App />);`.
+The entire app is one JSX block, `<script type="text/plain" id="pe-app-src">`, bounded by the comments `// ===== BEGINNING OF JSX CODE =====` and `// ===== END OF JSX CODE =====`. The App component must not use `export default`. The block must end with `ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));`.
 
-A Content-Security-Policy meta tag limits connect-src to api.anthropic.com, *.tts.speech.microsoft.com and api.github.com. Any new outbound call needs its origin added to connect-src or the browser silently blocks it. Do not widen connect-src without being asked.
+Since v3.3.17 the block is not `type="text/babel"`, so Babel no longer runs it automatically. A small plain-JS script at the end of `<body>`, bounded by `// ===== APP LOADER =====` and `// ===== END OF APP LOADER =====`, reads the block, hashes it (FNV-1a plus length), and looks for compiled code under that hash in IndexedDB (database `pe_compiled`). On a hit it runs the cached code without downloading Babel; on a miss it loads Babel, compiles with the "react" preset only, runs the result and caches it. Edit the JSX block exactly as before: any change alters the hash and forces one fresh compile on the next load. Do not switch the block back to `text/babel` or add the "env" preset: down-levelling to old JavaScript was about 85% of the former 15-second start-up, and every supported browser runs the modern code natively. Measured at v3.3.17: under 5 s on a first load, 0.13 s from cache.
+
+A Content-Security-Policy meta tag limits connect-src to api.anthropic.com, *.tts.speech.microsoft.com and api.github.com. Any new outbound call needs its origin added to connect-src or the browser silently blocks it. Do not widen connect-src without being asked. script-src allows 'self', cdnjs and 'unsafe-inline' (the loader runs the compiled code as an inline script); 'unsafe-eval' was removed in v3.3.17 and is not needed, so do not add it back.
 
 There is no build step and no .jsx source file. If asked to create a .jsx, explain why it would be a pointless duplicate and decline unless I explicitly insist. The file is about 11,600 lines; do not rewrite or reformat sections you were not asked to touch.
 
