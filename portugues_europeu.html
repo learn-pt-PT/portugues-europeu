@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.5 -->
+  <!-- version: 3.5.6 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +97,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.5", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.6", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -1827,7 +1827,7 @@ const MEDIA_SECTIONS = [
     { label: "Sete Cidades — Da Lenda à Realidade", url: "https://www.rtp.pt/play/p10718/e642720/sete-cidades-da-lenda-a-realidade", desc: "RTP documentary exploring the legend and geology of Sete Cidades in the Azores" },
     { label: "Portugal Tradições (YouTube)", url: "https://www.youtube.com/@PortugalTradi%C3%A7%C3%B5es", desc: "Videos celebrating Portuguese traditions, culture, gastronomy, and regional heritage." },
     { label: "Casa Comum — Universidade do Porto", url: "https://www.up.pt/casacomum/", desc: "University of Porto digital repository of historical documents and cultural heritage" },
-    { label: "Direção-Geral do Património Cultural", url: "https://patrimoniocultural.gov.pt/", desc: "Official Portuguese government portal for national cultural heritage and monuments" },
+    { label: "Património Cultural, I.P.", url: "https://patrimoniocultural.gov.pt/", desc: "Public institute that has managed Portugal's cultural heritage, monuments and archaeology since 2024, replacing the Direção-Geral do Património Cultural" },
     { label: "Agenda Cultural do Porto", url: "https://agendaculturalporto.org/", desc: "Comprehensive listings of cultural events, exhibitions, and shows in Porto" },
     { label: "Agenda LX — Lisboa", url: "https://www.agendalx.pt/", desc: "Comprehensive listings of cultural events, exhibitions, and shows in Lisbon" },
     { label: "O Encantador de Ricos — Podcast", url: "https://www.youtube.com/playlist?list=PLuA3C1Hw3DNXftFTFJ3vcdIvnaXm9_VI9", desc: "8-episode podcast on Pedro Caldeira, Portugal's most prominent stock broker of the 1980s, who seduced high society and lost the millions they entrusted to him." },
@@ -1842,7 +1842,7 @@ const MEDIA_SECTIONS = [
     { label: "SIC — Direto", url: "https://www.sic.pt/direto", desc: "Live stream of SIC — Portugal's first private television channel" },
     { label: "SIC Notícias — Direto", url: "https://sicnoticias.pt/direto", desc: "Live stream of SIC Notícias — SIC's 24-hour news channel" },
     { label: "Opto SIC — On-Demand", url: "https://opto.sic.pt/", desc: "SIC's subscription on-demand platform — Portuguese and international content" },
-    { label: "TVI — Direto", url: "https://tvi.iol.pt/", desc: "Live stream of TVI — one of Portugal's major private television channels" },
+    { label: "TVI — Direto", url: "https://tviplayer.iol.pt/direto/TVI", desc: "Live stream of TVI — one of Portugal's major private television channels" },
     { label: "TVI Player — On-Demand", url: "https://tviplayer.iol.pt/", desc: "TVI's on-demand streaming platform with Portuguese series and films" },
     { label: "Euronews PT — Direto", url: "https://pt.euronews.com/live", desc: "Live stream of Euronews in European Portuguese — international news coverage" },
     { label: "CNN Portugal — Direto", url: "https://cnnportugal.iol.pt/direto", desc: "Live stream of CNN Portugal — Portuguese-language news and current affairs" },
@@ -1850,7 +1850,8 @@ const MEDIA_SECTIONS = [
     { label: "Lista IPTV Gratuita e Legal (Reddit)", url: "https://www.reddit.com/r/portugal/comments/hadmt5/lista_de_iptv_gratuita_e_legal/", desc: "Reddit thread listing free and legal Portuguese IPTV streams" },
   ]},
   { id: "s19", pt: "Revistas e Publicações", en: "Magazines & Publications", links: [
-    { label: "Expresso", url: "https://expresso.pt/", desc: "Portugal's most respected weekly newspaper — politics, economics, and culture" },
+    { label: "Expresso", url: "https://expresso.pt/", desc: "Weekly newspaper with a daily news site — politics, economics, opinion, culture and podcasts" },
+    { label: "Nascer do SOL", url: "https://sol.iol.pt/", desc: "Weekly newspaper with daily news and a strong opinion section online" },
     { label: "Visão", url: "https://www.visao.pt/", desc: "Portuguese weekly news magazine covering current affairs, society, and culture" },
     { label: "Sábado", url: "https://www.sabado.pt/", desc: "Portuguese weekly magazine with news, lifestyle, and investigative journalism" },
     { label: "Time Out Portugal", url: "https://www.timeout.pt/", desc: "Portuguese edition of Time Out — restaurants, events, and city guides" },
@@ -1858,6 +1859,8 @@ const MEDIA_SECTIONS = [
     { label: "Best Guide Portugal (Issuu)", url: "https://issuu.com/bestguideportugal", desc: "Portuguese travel and lifestyle guide available digitally on Issuu" },
     { label: "Grupo de Espeleologia e Montanhismo", url: "https://gem.pt/1/publicacoes/revistas-gem/", desc: "The Grupo de Espeleologia e Montanhismo (GEM) is a Portuguese organization dedicated to caving and mountaineering activities, with a strong focus on training, safety, and the development of technical and educational skills for its members and participants." },
     { label: "Echo Boomer", url: "https://echoboomer.pt/", desc: "Portuguese digital media outlet targeting younger audiences with culture and lifestyle content" },
+    { label: "Versa", url: "https://versa.iol.pt/", desc: "Lifestyle magazine: fashion, travel, food, beauty and design" },
+    { label: "Selfie", url: "https://selfie.iol.pt/", desc: "Celebrity and entertainment magazine: Portuguese TV stars, exclusives, fashion and trends" },
   ]},
   { id: "s18", pt: "Média Moçambicanos e Africanos em Português", en: "Mozambican & African Portuguese Media", subgroups: [
     { label: "Televisão e Rádio", links: [
@@ -1902,10 +1905,13 @@ const MEDIA_SECTIONS = [
     { label: "Lusa — Agência de Notícias", url: "https://www.lusa.pt/", desc: "Portugal's national news wire agency — primary source for Portuguese news" },
     { label: "ECO — Economia Online", url: "https://eco.pt/", desc: "Portuguese business and economics news website" },
     { label: "Jornal de Negócios", url: "https://www.jornaldenegocios.pt/", desc: "Portuguese financial and business daily newspaper" },
+    { label: "IOL", url: "https://www.iol.pt/", desc: "Media Capital's portal: news, sport, celebrities, lifestyle, recipes and travel, with links to TVI, CNN Portugal, Maisfutebol and the group's other sites" },
+    { label: "Polígrafo", url: "https://poligrafo.iol.pt/", desc: "Portuguese fact-checking site testing what politicians, viral posts and the news claim, with a verdict on each" },
+    { label: "Away", url: "https://away.iol.pt/", desc: "Practical everyday news: weather forecasts and warnings, fuel prices, traffic, electric cars and travel" },
   ]},
   { id: "s10", pt: "Podcasts", en: "Podcasts", links: [
     { label: "RTP Zigzag — Podcasts", url: "https://www.rtp.pt/play/zigzag/podcasts", desc: "RTP Zigzag children's podcasts — stories and educational audio for kids" },
-    { label: "Fumaça — Séries", url: "https://fumaca.pt/category/series/", desc: "Portuguese independent podcast network covering culture, society, and politics" },
+    { label: "Fumaça", url: "https://fumaca.pt/", desc: "Portuguese independent podcast network covering culture, society, and politics" },
     { label: "Biblioteca Pública (RTP)", url: "https://www.rtp.pt/play/p9930/biblioteca-publica", desc: "RTP podcast series featuring literary readings and author conversations" },
     { label: "Slow Portuguese With Maria (Spotify)", url: "https://open.spotify.com/show/5PjzPWqcoGIaL29K3wIVzX", desc: "European Portuguese podcast for learners — slow, clear speech with transcripts" },
     { label: "Portugal Manual — Artesanato (Spotify)", url: "https://open.spotify.com/show/3i3WqMpLJJ7Fgdb9MaUtid", desc: "Portuguese podcast about traditional crafts and artisanal culture" },
@@ -1948,16 +1954,15 @@ const MEDIA_SECTIONS = [
       { label: "FLiP — Corretor Ortográfico e Sintático", url: "https://www.flip.pt/FLiP-On-line/Corrector-ortografico-e-sintactico", desc: "Online orthographic and syntactic corrector calibrated to European Portuguese norms" },
     ]},
     { label: "Verbos e Conjugação", links: [
-      { label: "Conjuga-me", url: "https://conjuga-me.net/", desc: "Clean, fast Portuguese verb conjugation tool — covers all tenses and moods" },
       { label: "Infopédia — Verbos Portugueses", url: "https://www.infopedia.pt/dicionarios/verbos-portugueses", desc: "Porto Editora's verb conjugation tables for European Portuguese" },
       { label: "Reverso Conjugator — Português", url: "https://conjugator.reverso.net/conjugation-portuguese.html", desc: "Full Portuguese verb conjugation with example sentences in context" },
       { label: "Verbos Portugueses — Prática", url: "https://www.verbos-portugueses.info/en/practise.html", desc: "Interactive practice tool for drilling Portuguese verb conjugations" },
       { label: "Verbugata", url: "https://verbugata.com/", desc: "Gamified Portuguese verb conjugation practice tool" },
     ]},
     { label: "Pronúncia e Escuta", links: [
-      { label: "Forvo — Pronúncia PT", url: "https://forvo.com/languages/pt/", desc: "Crowdsourced pronunciation database — hear real native EP speakers say any word" },
+      { label: "Forvo — Pronúncia PT", url: "https://forvo.com/languages/pt/", desc: "Crowdsourced pronunciation database covering all of Portuguese — filter by accent and choose speakers from Portugal to hear EP" },
       { label: "LangPractice — Números PT-PT", url: "https://langpractice.com/portuguese-portugal/numbers/listening#1,0,1000", desc: "Listening practice tool for Portuguese numbers — hear and identify spoken numbers" },
-      { label: "MicMonster — Texto para Voz", url: "https://micmonster.com/", desc: "Text-to-speech tool with a good European Portuguese voice option" },
+      { label: "MicMonster — Texto para Voz", url: "https://micmonster.com/", desc: "Freemium text-to-speech tool (paid plans for full use) with a Portuguese (Portugal) voice option" },
       { label: "Narakeet — Texto para Áudio", url: "https://www.narakeet.com/app/text-to-audio/?projectId=c4fa7619-eb7b-49d9-84bc-15572bc0e046", desc: "Text-to-audio tool with natural-sounding European Portuguese voices" },
       { label: "Vocaroo — Gravador de Voz Online", url: "https://vocaroo.com/", desc: "Simple online voice recorder — useful for recording and reviewing your own spoken Portuguese" },
       { label: "YouGlish — Português", url: "https://pt.youglish.com/portuguese", desc: "Search engine that finds YouTube clips where a given Portuguese word is spoken in context" },
