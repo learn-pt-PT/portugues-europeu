@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.3 -->
+  <!-- version: 3.5.4 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +97,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.4", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -133,15 +133,15 @@ const MINIMAL_PAIRS = [
   { a: { word: "avó", meaning: "grandmother" }, b: { word: "avô", meaning: "grandfather" }, contrast: "vowel-quality" },
   { a: { word: "casa", meaning: "house" }, b: { word: "caça", meaning: "hunt" }, contrast: "consonant-onset" },
   { a: { word: "só", meaning: "alone" }, b: { word: "sou", meaning: "I am" }, contrast: "vowel-quality" },
-  { a: { word: "pode", meaning: "can" }, b: { word: "pôde", meaning: "could" }, contrast: "stress-accent" },
+  { a: { word: "pode", meaning: "can" }, b: { word: "pôde", meaning: "could" }, contrast: "vowel-quality" },
   { a: { word: "pé", meaning: "foot" }, b: { word: "pê", meaning: "letter P" }, contrast: "vowel-quality" },
   { a: { word: "é", meaning: "is" }, b: { word: "e", meaning: "and" }, contrast: "stress-accent" },
   { a: { word: "sede", meaning: "thirst" }, b: { word: "cede", meaning: "yields" }, contrast: "vowel-quality" },
-  { a: { word: "dá", meaning: "gives" }, b: { word: "da", meaning: "of the" }, contrast: "stress-accent" },
+  { a: { word: "dá", meaning: "gives" }, b: { word: "da", meaning: "of the" }, contrast: "vowel-quality" },
   { a: { word: "vi", meaning: "I saw" }, b: { word: "vim", meaning: "I came" }, contrast: "nasal-oral" },
   { a: { word: "si", meaning: "self" }, b: { word: "sim", meaning: "yes" }, contrast: "nasal-oral" },
   { a: { word: "sei", meaning: "I know" }, b: { word: "sem", meaning: "without" }, contrast: "nasal-oral" },
-  { a: { word: "tem", meaning: "has" }, b: { word: "têm", meaning: "have" }, contrast: "stress-accent" },
+  { a: { word: "tem", meaning: "has" }, b: { word: "têm", meaning: "have" }, contrast: "nasal-diphthong" },
   { a: { word: "sou", meaning: "I am" }, b: { word: "som", meaning: "sound" }, contrast: "nasal-oral" },
   { a: { word: "vou", meaning: "I go" }, b: { word: "vão", meaning: "they go" }, contrast: "nasal-diphthong" },
   { a: { word: "lá", meaning: "there" }, b: { word: "lã", meaning: "wool" }, contrast: "nasal-oral" },
@@ -341,50 +341,47 @@ const IRREGULAR_VERBS = [
 ];
 
 const REGULAR_AR_VERBS = [
-  { inf:"aceitar", en:"to accept" }, { inf:"amar", en:"to love" }, { inf:"andar", en:"to walk" },
-  { inf:"apagar", en:"to erase" }, { inf:"arrumar", en:"to tidy up" }, { inf:"aumentar", en:"to increase" },
-  { inf:"buscar", en:"to search" }, { inf:"cantar", en:"to sing" }, { inf:"casar", en:"to marry" },
-  { inf:"chamar", en:"to call" }, { inf:"combinar", en:"to combine" }, { inf:"começar", en:"to begin" },
+  { inf:"amar", en:"to love" }, { inf:"andar", en:"to walk" },
+  { inf:"arrumar", en:"to tidy up" }, { inf:"aumentar", en:"to increase" },
+  { inf:"cantar", en:"to sing" }, { inf:"casar", en:"to marry" },
+  { inf:"chamar", en:"to call" }, { inf:"combinar", en:"to combine" },
   { inf:"comprar", en:"to buy" }, { inf:"contar", en:"to count/tell" }, { inf:"cozinhar", en:"to cook" },
-  { inf:"dançar", en:"to dance" }, { inf:"descansar", en:"to rest" }, { inf:"desenhar", en:"to draw" },
+  { inf:"descansar", en:"to rest" }, { inf:"desenhar", en:"to draw" },
   { inf:"desejar", en:"to wish" }, { inf:"empurrar", en:"to push" }, { inf:"encontrar", en:"to find" },
   { inf:"ensinar", en:"to teach" }, { inf:"entrar", en:"to enter" }, { inf:"escutar", en:"to listen" },
-  { inf:"estudar", en:"to study" }, { inf:"explicar", en:"to explain" }, { inf:"falar", en:"to speak" },
-  { inf:"fechar", en:"to close" }, { inf:"ficar", en:"to stay" }, { inf:"ganhar", en:"to win/earn" },
-  { inf:"gostar", en:"to like" }, { inf:"guardar", en:"to keep" }, { inf:"jogar", en:"to play" },
+  { inf:"estudar", en:"to study" }, { inf:"falar", en:"to speak" },
+  { inf:"fechar", en:"to close" },
+  { inf:"gostar", en:"to like" }, { inf:"guardar", en:"to keep" },
   { inf:"lavar", en:"to wash" }, { inf:"lembrar", en:"to remember" }, { inf:"levar", en:"to take" },
-  { inf:"ligar", en:"to call/connect" }, { inf:"morar", en:"to live (reside)" }, { inf:"mostrar", en:"to show" },
-  { inf:"mudar", en:"to change" }, { inf:"nadar", en:"to swim" }, { inf:"pagar", en:"to pay" },
+  { inf:"morar", en:"to live (reside)" }, { inf:"mostrar", en:"to show" },
+  { inf:"mudar", en:"to change" }, { inf:"nadar", en:"to swim" },
   { inf:"parar", en:"to stop" }, { inf:"perguntar", en:"to ask" }, { inf:"precisar", en:"to need" },
   { inf:"trabalhar", en:"to work" },
 ];
 
 const REGULAR_ER_IR_VERBS = [
-  { inf:"admitir", en:"to admit" }, { inf:"agir", en:"to act" },
+  { inf:"admitir", en:"to admit" },
   { inf:"aprender", en:"to learn" }, { inf:"assistir", en:"to watch/attend" }, { inf:"atender", en:"to attend/answer" },
   { inf:"beber", en:"to drink" },
   { inf:"comer", en:"to eat" },
-  { inf:"compreender", en:"to understand" }, { inf:"conhecer", en:"to know/meet" },
+  { inf:"compreender", en:"to understand" },
   { inf:"consistir", en:"to consist" },
-  { inf:"convencer", en:"to convince" }, { inf:"correr", en:"to run" },
-  { inf:"corrigir", en:"to correct" }, { inf:"crescer", en:"to grow" }, { inf:"decidir", en:"to decide" },
-  { inf:"definir", en:"to define" }, { inf:"depender", en:"to depend" }, { inf:"descer", en:"to descend" },
+  { inf:"correr", en:"to run" },
+  { inf:"decidir", en:"to decide" },
+  { inf:"definir", en:"to define" }, { inf:"depender", en:"to depend" },
   { inf:"devolver", en:"to return" }, { inf:"discutir", en:"to discuss" },
   { inf:"dividir", en:"to divide" }, { inf:"emitir", en:"to emit" },
   { inf:"entender", en:"to understand" }, { inf:"escolher", en:"to choose" },
   { inf:"esconder", en:"to hide" }, { inf:"esculpir", en:"to sculpt" },
-  { inf:"esquecer", en:"to forget" }, { inf:"estabelecer", en:"to establish" },
-  { inf:"exibir", en:"to exhibit" }, { inf:"expandir", en:"to expand" }, { inf:"extinguir", en:"to extinguish" },
-  { inf:"fornecer", en:"to provide" }, { inf:"garantir", en:"to guarantee" },
+  { inf:"exibir", en:"to exhibit" }, { inf:"expandir", en:"to expand" },
+  { inf:"garantir", en:"to guarantee" },
   { inf:"insistir", en:"to insist" },
-  { inf:"merecer", en:"to deserve" },
-  { inf:"morrer", en:"to die" }, { inf:"nascer", en:"to be born" }, { inf:"nutrir", en:"to nourish" },
-  { inf:"obedecer", en:"to obey" }, { inf:"oferecer", en:"to offer" }, { inf:"omitir", en:"to omit" },
-  { inf:"parecer", en:"to seem" }, { inf:"perceber", en:"to understand/perceive" },
-  { inf:"permitir", en:"to permit" }, { inf:"pertencer", en:"to belong" },
+  { inf:"nutrir", en:"to nourish" },
+  { inf:"omitir", en:"to omit" },
+  { inf:"perceber", en:"to understand/perceive" },
+  { inf:"permitir", en:"to permit" },
   { inf:"pretender", en:"to intend" }, { inf:"prometer", en:"to promise" },
-  { inf:"proteger", en:"to protect" }, { inf:"punir", en:"to punish" }, { inf:"reagir", en:"to react" },
-  { inf:"reconhecer", en:"to recognize" },
+  { inf:"punir", en:"to punish" },
   { inf:"residir", en:"to reside" }, { inf:"resolver", en:"to resolve" }, { inf:"responder", en:"to respond" },
   { inf:"sofrer", en:"to suffer" },
   { inf:"surpreender", en:"to surprise" }, { inf:"temer", en:"to fear" },
@@ -392,6 +389,9 @@ const REGULAR_ER_IR_VERBS = [
   { inf:"vender", en:"to sell" },
   { inf:"viver", en:"to live" },
 ];
+// Semi-irregular tab: verbs with any departure from the regular pattern (stem or vowel change,
+// spelling change, irregular or double participle). Despite the name it also holds -AR verbs.
+// Optional note: shown above the table.
 const SEMI_IRREGULAR_ER_IR_VERBS = [
   { inf:"caber", en:"to fit", tenses:[
     ["caibo","cabes","cabe","cabemos","cabem","cabem"],
@@ -638,6 +638,223 @@ const SEMI_IRREGULAR_ER_IR_VERBS = [
     ["traduzirei","traduzirás","traduzirá","traduziremos","traduzirão","traduzirão"],
     ["traduziria"],
     ["traduzido"]]},
+  { inf:"conhecer", en:"to know/meet", tenses:[
+    ["conheço","conheces","conhece","conhecemos","conhecem","conhecem"],
+    ["conheci","conheceste","conheceu","conhecemos","conheceram","conheceram"],
+    ["conhecia","conhecias","conhecia","conhecíamos","conheciam","conheciam"],
+    ["conhecerei","conhecerás","conhecerá","conheceremos","conhecerão","conhecerão"],
+    ["conheceria"],
+    ["conhecido"]]},
+  { inf:"convencer", en:"to convince", tenses:[
+    ["convenço","convences","convence","convencemos","convencem","convencem"],
+    ["convenci","convenceste","convenceu","convencemos","convenceram","convenceram"],
+    ["convencia","convencias","convencia","convencíamos","convenciam","convenciam"],
+    ["convencerei","convencerás","convencerá","convenceremos","convencerão","convencerão"],
+    ["convenceria"],
+    ["convencido"]]},
+  { inf:"crescer", en:"to grow", tenses:[
+    ["cresço","cresces","cresce","crescemos","crescem","crescem"],
+    ["cresci","cresceste","cresceu","crescemos","cresceram","cresceram"],
+    ["crescia","crescias","crescia","crescíamos","cresciam","cresciam"],
+    ["crescerei","crescerás","crescerá","cresceremos","crescerão","crescerão"],
+    ["cresceria"],
+    ["crescido"]]},
+  { inf:"descer", en:"to descend", tenses:[
+    ["desço","desces","desce","descemos","descem","descem"],
+    ["desci","desceste","desceu","descemos","desceram","desceram"],
+    ["descia","descias","descia","descíamos","desciam","desciam"],
+    ["descerei","descerás","descerá","desceremos","descerão","descerão"],
+    ["desceria"],
+    ["descido"]]},
+  { inf:"esquecer", en:"to forget", tenses:[
+    ["esqueço","esqueces","esquece","esquecemos","esquecem","esquecem"],
+    ["esqueci","esqueceste","esqueceu","esquecemos","esqueceram","esqueceram"],
+    ["esquecia","esquecias","esquecia","esquecíamos","esqueciam","esqueciam"],
+    ["esquecerei","esquecerás","esquecerá","esqueceremos","esquecerão","esquecerão"],
+    ["esqueceria"],
+    ["esquecido"]]},
+  { inf:"estabelecer", en:"to establish", tenses:[
+    ["estabeleço","estabeleces","estabelece","estabelecemos","estabelecem","estabelecem"],
+    ["estabeleci","estabeleceste","estabeleceu","estabelecemos","estabeleceram","estabeleceram"],
+    ["estabelecia","estabelecias","estabelecia","estabelecíamos","estabeleciam","estabeleciam"],
+    ["estabelecerei","estabelecerás","estabelecerá","estabeleceremos","estabelecerão","estabelecerão"],
+    ["estabeleceria"],
+    ["estabelecido"]]},
+  { inf:"fornecer", en:"to provide", tenses:[
+    ["forneço","forneces","fornece","fornecemos","fornecem","fornecem"],
+    ["forneci","forneceste","forneceu","fornecemos","forneceram","forneceram"],
+    ["fornecia","fornecias","fornecia","fornecíamos","forneciam","forneciam"],
+    ["fornecerei","fornecerás","fornecerá","forneceremos","fornecerão","fornecerão"],
+    ["forneceria"],
+    ["fornecido"]]},
+  { inf:"merecer", en:"to deserve", tenses:[
+    ["mereço","mereces","merece","merecemos","merecem","merecem"],
+    ["mereci","mereceste","mereceu","merecemos","mereceram","mereceram"],
+    ["merecia","merecias","merecia","merecíamos","mereciam","mereciam"],
+    ["merecerei","merecerás","merecerá","mereceremos","merecerão","merecerão"],
+    ["mereceria"],
+    ["merecido"]]},
+  { inf:"nascer", en:"to be born", tenses:[
+    ["nasço","nasces","nasce","nascemos","nascem","nascem"],
+    ["nasci","nasceste","nasceu","nascemos","nasceram","nasceram"],
+    ["nascia","nascias","nascia","nascíamos","nasciam","nasciam"],
+    ["nascerei","nascerás","nascerá","nasceremos","nascerão","nascerão"],
+    ["nasceria"],
+    ["nascido"]]},
+  { inf:"obedecer", en:"to obey", tenses:[
+    ["obedeço","obedeces","obedece","obedecemos","obedecem","obedecem"],
+    ["obedeci","obedeceste","obedeceu","obedecemos","obedeceram","obedeceram"],
+    ["obedecia","obedecias","obedecia","obedecíamos","obedeciam","obedeciam"],
+    ["obedecerei","obedecerás","obedecerá","obedeceremos","obedecerão","obedecerão"],
+    ["obedeceria"],
+    ["obedecido"]]},
+  { inf:"oferecer", en:"to offer", tenses:[
+    ["ofereço","ofereces","oferece","oferecemos","oferecem","oferecem"],
+    ["ofereci","ofereceste","ofereceu","oferecemos","ofereceram","ofereceram"],
+    ["oferecia","oferecias","oferecia","oferecíamos","ofereciam","ofereciam"],
+    ["oferecerei","oferecerás","oferecerá","ofereceremos","oferecerão","oferecerão"],
+    ["ofereceria"],
+    ["oferecido"]]},
+  { inf:"parecer", en:"to seem", tenses:[
+    ["pareço","pareces","parece","parecemos","parecem","parecem"],
+    ["pareci","pareceste","pareceu","parecemos","pareceram","pareceram"],
+    ["parecia","parecias","parecia","parecíamos","pareciam","pareciam"],
+    ["parecerei","parecerás","parecerá","pareceremos","parecerão","parecerão"],
+    ["pareceria"],
+    ["parecido"]]},
+  { inf:"pertencer", en:"to belong", tenses:[
+    ["pertenço","pertences","pertence","pertencemos","pertencem","pertencem"],
+    ["pertenci","pertenceste","pertenceu","pertencemos","pertenceram","pertenceram"],
+    ["pertencia","pertencias","pertencia","pertencíamos","pertenciam","pertenciam"],
+    ["pertencerei","pertencerás","pertencerá","pertenceremos","pertencerão","pertencerão"],
+    ["pertenceria"],
+    ["pertencido"]]},
+  { inf:"reconhecer", en:"to recognize", tenses:[
+    ["reconheço","reconheces","reconhece","reconhecemos","reconhecem","reconhecem"],
+    ["reconheci","reconheceste","reconheceu","reconhecemos","reconheceram","reconheceram"],
+    ["reconhecia","reconhecias","reconhecia","reconhecíamos","reconheciam","reconheciam"],
+    ["reconhecerei","reconhecerás","reconhecerá","reconheceremos","reconhecerão","reconhecerão"],
+    ["reconheceria"],
+    ["reconhecido"]]},
+  { inf:"agir", en:"to act", tenses:[
+    ["ajo","ages","age","agimos","agem","agem"],
+    ["agi","agiste","agiu","agimos","agiram","agiram"],
+    ["agia","agias","agia","agíamos","agiam","agiam"],
+    ["agirei","agirás","agirá","agiremos","agirão","agirão"],
+    ["agiria"],
+    ["agido"]]},
+  { inf:"reagir", en:"to react", tenses:[
+    ["reajo","reages","reage","reagimos","reagem","reagem"],
+    ["reagi","reagiste","reagiu","reagimos","reagiram","reagiram"],
+    ["reagia","reagias","reagia","reagíamos","reagiam","reagiam"],
+    ["reagirei","reagirás","reagirá","reagiremos","reagirão","reagirão"],
+    ["reagiria"],
+    ["reagido"]]},
+  { inf:"corrigir", en:"to correct", tenses:[
+    ["corrijo","corriges","corrige","corrigimos","corrigem","corrigem"],
+    ["corrigi","corrigiste","corrigiu","corrigimos","corrigiram","corrigiram"],
+    ["corrigia","corrigias","corrigia","corrigíamos","corrigiam","corrigiam"],
+    ["corrigirei","corrigirás","corrigirá","corrigiremos","corrigirão","corrigirão"],
+    ["corrigiria"],
+    ["corrigido"]]},
+  { inf:"proteger", en:"to protect", tenses:[
+    ["protejo","proteges","protege","protegemos","protegem","protegem"],
+    ["protegi","protegeste","protegeu","protegemos","protegeram","protegeram"],
+    ["protegia","protegias","protegia","protegíamos","protegiam","protegiam"],
+    ["protegerei","protegerás","protegerá","protegeremos","protegerão","protegerão"],
+    ["protegeria"],
+    ["protegido"]]},
+  { inf:"extinguir", en:"to extinguish", note:"Particípio: extinguido with ter/haver (tinha extinguido); extinto with ser/estar (o fogo está extinto).", tenses:[
+    ["extingo","extingues","extingue","extinguimos","extinguem","extinguem"],
+    ["extingui","extinguiste","extinguiu","extinguimos","extinguiram","extinguiram"],
+    ["extinguia","extinguias","extinguia","extinguíamos","extinguiam","extinguiam"],
+    ["extinguirei","extinguirás","extinguirá","extinguiremos","extinguirão","extinguirão"],
+    ["extinguiria"],
+    ["extinguido"]]},
+  { inf:"morrer", en:"to die", note:"Particípio: morrido with ter/haver (tem morrido); morto with ser/estar (está morto).", tenses:[
+    ["morro","morres","morre","morremos","morrem","morrem"],
+    ["morri","morreste","morreu","morremos","morreram","morreram"],
+    ["morria","morrias","morria","morríamos","morriam","morriam"],
+    ["morrerei","morrerás","morrerá","morreremos","morrerão","morrerão"],
+    ["morreria"],
+    ["morrido"]]},
+  { inf:"apagar", en:"to erase", tenses:[
+    ["apago","apagas","apaga","apagamos","apagam","apagam"],
+    ["apaguei","apagaste","apagou","apagámos","apagaram","apagaram"],
+    ["apagava","apagavas","apagava","apagávamos","apagavam","apagavam"],
+    ["apagarei","apagarás","apagará","apagaremos","apagarão","apagarão"],
+    ["apagaria"],
+    ["apagado"]]},
+  { inf:"buscar", en:"to fetch/pick up (ir buscar); to look for", tenses:[
+    ["busco","buscas","busca","buscamos","buscam","buscam"],
+    ["busquei","buscaste","buscou","buscámos","buscaram","buscaram"],
+    ["buscava","buscavas","buscava","buscávamos","buscavam","buscavam"],
+    ["buscarei","buscarás","buscará","buscaremos","buscarão","buscarão"],
+    ["buscaria"],
+    ["buscado"]]},
+  { inf:"começar", en:"to begin", tenses:[
+    ["começo","começas","começa","começamos","começam","começam"],
+    ["comecei","começaste","começou","começámos","começaram","começaram"],
+    ["começava","começavas","começava","começávamos","começavam","começavam"],
+    ["começarei","começarás","começará","começaremos","começarão","começarão"],
+    ["começaria"],
+    ["começado"]]},
+  { inf:"dançar", en:"to dance", tenses:[
+    ["danço","danças","dança","dançamos","dançam","dançam"],
+    ["dancei","dançaste","dançou","dançámos","dançaram","dançaram"],
+    ["dançava","dançavas","dançava","dançávamos","dançavam","dançavam"],
+    ["dançarei","dançarás","dançará","dançaremos","dançarão","dançarão"],
+    ["dançaria"],
+    ["dançado"]]},
+  { inf:"explicar", en:"to explain", tenses:[
+    ["explico","explicas","explica","explicamos","explicam","explicam"],
+    ["expliquei","explicaste","explicou","explicámos","explicaram","explicaram"],
+    ["explicava","explicavas","explicava","explicávamos","explicavam","explicavam"],
+    ["explicarei","explicarás","explicará","explicaremos","explicarão","explicarão"],
+    ["explicaria"],
+    ["explicado"]]},
+  { inf:"ficar", en:"to stay", tenses:[
+    ["fico","ficas","fica","ficamos","ficam","ficam"],
+    ["fiquei","ficaste","ficou","ficámos","ficaram","ficaram"],
+    ["ficava","ficavas","ficava","ficávamos","ficavam","ficavam"],
+    ["ficarei","ficarás","ficará","ficaremos","ficarão","ficarão"],
+    ["ficaria"],
+    ["ficado"]]},
+  { inf:"jogar", en:"to play", tenses:[
+    ["jogo","jogas","joga","jogamos","jogam","jogam"],
+    ["joguei","jogaste","jogou","jogámos","jogaram","jogaram"],
+    ["jogava","jogavas","jogava","jogávamos","jogavam","jogavam"],
+    ["jogarei","jogarás","jogará","jogaremos","jogarão","jogarão"],
+    ["jogaria"],
+    ["jogado"]]},
+  { inf:"ligar", en:"to call/connect", tenses:[
+    ["ligo","ligas","liga","ligamos","ligam","ligam"],
+    ["liguei","ligaste","ligou","ligámos","ligaram","ligaram"],
+    ["ligava","ligavas","ligava","ligávamos","ligavam","ligavam"],
+    ["ligarei","ligarás","ligará","ligaremos","ligarão","ligarão"],
+    ["ligaria"],
+    ["ligado"]]},
+  { inf:"pagar", en:"to pay", note:"Particípio: pago is the normal form in EP (tenho pago, está pago); pagado exists but is rare.", tenses:[
+    ["pago","pagas","paga","pagamos","pagam","pagam"],
+    ["paguei","pagaste","pagou","pagámos","pagaram","pagaram"],
+    ["pagava","pagavas","pagava","pagávamos","pagavam","pagavam"],
+    ["pagarei","pagarás","pagará","pagaremos","pagarão","pagarão"],
+    ["pagaria"],
+    ["pago"]]},
+  { inf:"ganhar", en:"to win/earn", note:"Particípio: ganho is the usual form in EP (tenho ganho); ganhado is accepted with ter/haver but less common.", tenses:[
+    ["ganho","ganhas","ganha","ganhamos","ganham","ganham"],
+    ["ganhei","ganhaste","ganhou","ganhámos","ganharam","ganharam"],
+    ["ganhava","ganhavas","ganhava","ganhávamos","ganhavam","ganhavam"],
+    ["ganharei","ganharás","ganhará","ganharemos","ganharão","ganharão"],
+    ["ganharia"],
+    ["ganho"]]},
+  { inf:"aceitar", en:"to accept", note:"Particípio: aceitado with ter/haver (tinha aceitado); aceite with ser/estar in EP (foi aceite). Brazil uses aceito.", tenses:[
+    ["aceito","aceitas","aceita","aceitamos","aceitam","aceitam"],
+    ["aceitei","aceitaste","aceitou","aceitámos","aceitaram","aceitaram"],
+    ["aceitava","aceitavas","aceitava","aceitávamos","aceitavam","aceitavam"],
+    ["aceitarei","aceitarás","aceitará","aceitaremos","aceitarão","aceitarão"],
+    ["aceitaria"],
+    ["aceitado"]]},
 ];
 
 
@@ -719,7 +936,7 @@ const PRONUNCIATION_GUIDE = [
     { symbol: "c (before e, i)", desc: "Soft 's' like 'ss' in 'miss': \"cientista\" (scientist), \"cidade\" (city)", example: "cientista", syllables: "ci-en-tis-ta", highlight: "c" },
     { symbol: "ç", desc: "Always soft 's' like 'ss' in 'miss': \"cabeça\" (head), \"praça\" (square)", example: "cabeça", syllables: "ca-be-ça", highlight: "ç" },
     { symbol: "ch", desc: "Like 'sh' in 'shoe': \"chave\" (key), \"chegar\" (to arrive)", example: "chave", syllables: "cha-ve", highlight: "ch" },
-    { symbol: "x", desc: "Also like 'sh' in 'shoe': \"caixa\" (box), \"peixe\" (fish)", example: "caixa", syllables: "cai-xa", highlight: "x" },
+    { symbol: "x", desc: "Usually like 'sh' in 'shoe': \"caixa\" (box), \"peixe\" (fish). It can also sound like 'ks' (táxi), 'z' (exame) or 's' (próximo), so learn each word", example: "caixa", syllables: "cai-xa", highlight: "x" },
     { symbol: "g (before a, o, u)", desc: "Hard 'g' like 'go': \"gato\" (cat), \"gordo\" (fat)", example: "gato", syllables: "ga-to", highlight: "g" },
     { symbol: "g (before e, i)", desc: "Soft — like 's' in 'measure': \"gente\" (people), \"girafa\" (giraffe)", example: "gente", syllables: "gen-te", highlight: "g" },
     { symbol: "gu (before e, i)", desc: "Hard 'g', u is silent: \"guerra\" (war), \"guitarra\" (guitar)", example: "guerra", syllables: "guer-ra", highlight: "gu" },
@@ -748,7 +965,7 @@ const PRONUNCIATION_GUIDE = [
   ]},
   { section: "Open, Medium & Closed Vowels", items: [
     { symbol: "Overview", desc: "EP vowels fall into three categories based on how open your mouth is. OPEN vowels have the jaw fully open. MEDIUM vowels have moderate jaw closure. CLOSED vowels are heavily reduced — sometimes barely audible in unstressed syllables. This is the main reason EP sounds so different from Brazilian Portuguese.", example: null, example_en: null, syllables: null, highlight: null },
-    { symbol: "— OPEN VOWELS —", desc: "Jaw fully open. Always occur in stressed syllables.", example: null, example_en: null, syllables: null, highlight: null },
+    { symbol: "— OPEN VOWELS —", desc: "Jaw fully open. Mostly found in stressed syllables.", example: null, example_en: null, syllables: null, highlight: null },
     { symbol: "á — Open A", desc: "Jaw fully open, sound forward. Like the 'a' in 'father'.", example: "má", example_en: "father", syllables: "má", highlight: "á" },
     { symbol: "é — Open E", desc: "Mouth half-open, lips spread. Like the 'e' in 'bed'.", example: "pé", example_en: "bed", syllables: "pé", highlight: "é" },
     { symbol: "ó — Open O", desc: "Mouth half-open, lips rounded. Like 'fall' in English.", example: "cópia", example_en: "fall", syllables: "có-pia", highlight: "ó" },
@@ -846,7 +1063,7 @@ const IPA_GUIDE = [
     { ipa: "/ɲ/",  fake: "NY",  anchor: "canyon",  anchorFlag: true,  anchorNote: "Approximation — 'canyon' uses a consonant cluster NY; /ɲ/ is a single palatal nasal.",
       example_pt: "vinho",  example_fake: "VEE-nyoo", note: "" },
     { ipa: "/l/",  fake: "L",   anchor: "lamp",    anchorFlag: false, anchorNote: "",
-      example_pt: "lago",   example_fake: "LAH-goo",  note: "" },
+      example_pt: "lago",   example_fake: "LAH-goo",  note: "At the end of a syllable it is a dark, velarised l [ɫ], as in English 'full': mal, Portugal." },
     { ipa: "/ʎ/",  fake: "LY",  anchor: "million", anchorFlag: true,  anchorNote: "Approximation — 'million' uses a cluster LY; /ʎ/ is a single palatal lateral.",
       example_pt: "filho",  example_fake: "FEE-lyoo", note: "" },
     { ipa: "/ɾ/",  fake: "r",   anchor: "butter",  anchorFlag: true,  anchorNote: "American English only — the flap in 'butter'/'ladder' is this sound. BrEng speakers have no equivalent anchor.",
@@ -1010,8 +1227,8 @@ const PHRASES = [
     { pt: "Preciso de uma fatura com NIF", en: "I need a receipt with my tax number", freq: "high" },
     { pt: "Quer fatura com contribuinte?", en: "Do you want your tax number on the receipt?", freq: "mid" },
     { pt: "Onde posso pagar?", en: "Where can I pay?", freq: "high" },
-    { pt: "Precisava de falar com alguém", en: "I need to speak with someone", freq: "high" },
-    { pt: "Tenho uma questão sobre...", en: "I have a question about...", freq: "high" },
+    { pt: "Precisava de falar com alguém", en: "I was hoping to speak with someone (polite)", freq: "high" },
+    { pt: "Tenho uma dúvida sobre...", en: "I have a question about...", freq: "high" },
     { pt: "Pode ajudar-me com isto?", en: "Can you help me with this?", freq: "high" },
     { pt: "Onde fica a junta de freguesia?", en: "Where is the local council office?", freq: "mid" },
     { pt: "A que horas abre?", en: "What time does it open?", freq: "high" }, { pt: "A que horas fecha?", en: "What time does it close?", freq: "high" },
@@ -1031,7 +1248,7 @@ const PHRASES = [
     { pt: "Um galão, faz favor.", en: "A galão, please.", freq: "mid" },
     { pt: "Uma meia de leite descafeinada, se faz favor.", en: "A decaf white coffee, please.", freq: "low" },
     { pt: "Um café, se faz favor.", en: "A coffee, please.", freq: "high" },
-    { pt: "Tem pastel de nata?", en: "Do you have custard tarts?", freq: "mid" },
+    { pt: "Tem pastéis de nata?", en: "Do you have custard tarts?", freq: "mid" },
     { pt: "Queria uma bifana.", en: "I'd like a bifana.", freq: "mid" },
     { pt: "Pode trazer a conta, faz favor?", en: "Can you bring the bill, please?", freq: "high" },
     { pt: "Está incluído o serviço?", en: "Is service included?", freq: "mid" },
@@ -1045,7 +1262,7 @@ const PHRASES = [
   { section: "Greetings & farewells", items: [
     { pt: "Bom dia", en: "Good morning", freq: "high" }, { pt: "Boa tarde", en: "Good afternoon", freq: "high" },
     { pt: "Boa noite", en: "Good evening / Good night", freq: "high" }, { pt: "Olá, tudo bem?", en: "Hello, all good?", freq: "high" },
-    { pt: "Tudo bem, obrigado/a", en: "All good, thank you", freq: "high" }, { pt: "Até logo", en: "See you soon", freq: "high" }, { pt: "Até já", en: "See you in a bit", freq: "high" },
+    { pt: "Tudo bem, obrigado/a", en: "All good, thank you", freq: "high" }, { pt: "Até logo", en: "See you later", freq: "high" }, { pt: "Até já", en: "See you in a bit", freq: "high" },
     { pt: "Adeus", en: "Goodbye (final)", freq: "mid" }, { pt: "Com licença", en: "Excuse me (to pass)", freq: "high" }, { pt: "Desculpe", en: "Sorry / Excuse me", freq: "high" },
     { pt: "Vai com Deus!", en: "Go with God! (traditional send-off)", freq: "mid" },
     { pt: "Até amanhã, se Deus quiser!", en: "Until tomorrow, God willing!", freq: "mid" },
@@ -1079,19 +1296,19 @@ const PHRASES = [
     { pt: "A orelha a arder", en: "Literal: The ear is burning. Meaning: Someone is talking about you — right ear means well spoken of, left ear means badly. Background: Documented back to Pliny the Elder. Universally known in Portugal.", enRich: [{label:"Literal:", text:"The ear is burning."},{label:"Meaning:", text:"Someone is talking about you — right ear means well spoken of, left ear means badly."},{label:"Background:", text:"Documented back to Pliny the Elder. Universally known in Portugal and said without irony."}], freq: "high", gloss: "a burning ear means someone is talking about you — right ear = good, left = bad" },
     { pt: "Bater na madeira", en: "Literal: To knock on wood. Meaning: Knock three times after tempting fate to prevent bad luck — the number three matters. Background: Possibly linked to the True Cross or pre-Christian tree spirits. The maritime origin theory (sailors knocking on ships' decks) is popular but unconfirmed.", enRich: [{label:"Literal:", text:"To knock on wood."},{label:"Meaning:", text:"Knock on wood three times after tempting fate to prevent bad luck materialising — the number three matters."},{label:"Background:", text:"Possibly linked to the wood of the True Cross or pre-Christian tree spirits. The maritime origin theory (sailors knocking on ships' decks) is popular but unconfirmed in primary sources."}], freq: "high", gloss: "knock on wood three times after tempting fate to prevent bad luck" },
     { pt: "Colocar a vassoura ao contrário atrás da porta", en: "Literal: Place the broom upside-down behind the door. Meaning: An unwanted or overstaying visitor will soon leave. Background: One of the most-cited Portuguese superstitions. Done discreetly while the visitor is still present.", enRich: [{label:"Literal:", text:"Place the broom upside-down behind the door."},{label:"Meaning:", text:"An unwanted or overstaying visitor will soon leave."},{label:"Background:", text:"One of the most-cited Portuguese superstitions. Done discreetly while the visitor is still present."}], freq: "high", gloss: "place broom upside-down behind the door to make an unwanted visitor leave" },
-    { pt: "Cruzar facas à mesa dá azar", en: "Literal: Crossing knives on the table brings bad luck. Meaning: Never lay two knives crossed on a table — it invites misfortune or arguments. Background: One theory links it to conversos (converts during the Inquisition) for whom crossed knives resembled a Christian cross.", enRich: [{label:"Literal:", text:"Crossing knives on the table brings bad luck."},{label:"Meaning:", text:"Never lay two knives crossed on a table — it invites misfortune or arguments."},{label:"Background:", text:"One origin theory links it to conversos (Jewish and Muslim converts during the Inquisition) for whom crossed knives resembled a Christian cross and carried anxiety."}], freq: "high", gloss: "crossing knives on the table brings bad luck and arguments" },
+    { pt: "Cruzar facas à mesa dá azar", en: "Literal: Crossing knives on the table brings bad luck. Meaning: Never lay two knives crossed on a table — it invites misfortune or arguments. Background: Origin uncertain; crossed blades are widely read as a sign of conflict, hence the link with arguments.", enRich: [{label:"Literal:", text:"Crossing knives on the table brings bad luck."},{label:"Meaning:", text:"Never lay two knives crossed on a table — it invites misfortune or arguments."},{label:"Background:", text:"Origin uncertain; crossed blades are widely read as a sign of conflict, hence the link with arguments."}], freq: "high", gloss: "crossing knives on the table brings bad luck and arguments" },
     { pt: "Entrar com o pé direito", en: "Literal: Enter with the right foot. Meaning: Start any new endeavour with the right foot first for good luck. The left foot brings misfortune — a bad day is acordei com o pé esquerdo. Background: Right/left polarity runs through Roman augury and Catholic symbolism. On New Year's Eve many step onto a chair with the right foot at midnight.", enRich: [{label:"Literal:", text:"Enter with the right foot."},{label:"Meaning:", text:"Start any new endeavour — entering a room, beginning a journey, a new year — right foot first for good luck. The left foot brings misfortune; a bad day is explained as acordei com o pé esquerdo (I woke up on the left foot)."},{label:"Background:", text:"Right/left polarity runs through Roman augury and Catholic symbolism. On New Year's Eve many Portuguese step onto a chair with the right foot at midnight."}], freq: "high", gloss: "always enter or begin something with the right foot first for good luck" },
-    { pt: "Não brindes com água — dá azar", en: "Literal: Don't toast with water — it's bad luck. Meaning: Toasting with water or any non-alcoholic drink brings bad luck — specifically seven years of misfortune in love. The extreme version says you will drown. Touch an alcoholic glass to your lips symbolically if you cannot drink. Background: One origin traces to Greek mythology — the dead drank from the river Lethe, so toasting with water was reserved for mourning the deceased.", enRich: [{label:"Literal:", text:"Don't toast with water — it's bad luck."},{label:"Meaning:", text:"Toasting with water or any non-alcoholic drink brings bad luck, specifically seven years of misfortune in love. The extreme version says you will drown. Touch an alcoholic glass to your lips symbolically if you cannot drink."},{label:"Background:", text:"One origin traces to Greek mythology — the dead drank from the river Lethe in the Underworld, so the living toasted with water only when mourning, making it a death omen."}], freq: "high", gloss: "toasting with water brings bad luck — seven years of misfortune in love" },
+    { pt: "Não brindes com água — dá azar", en: "Literal: Don't toast with water — it's bad luck. Meaning: Toasting with water or any non-alcoholic drink brings bad luck — specifically seven years of misfortune in love. The extreme version says you will drown. Touch an alcoholic glass to your lips symbolically if you cannot drink. Background: Origin uncertain. A popular explanation links water to the river Lethe and to toasts for the dead, but there is no solid evidence for it.", enRich: [{label:"Literal:", text:"Don't toast with water — it's bad luck."},{label:"Meaning:", text:"Toasting with water or any non-alcoholic drink brings bad luck, specifically seven years of misfortune in love. The extreme version says you will drown. Touch an alcoholic glass to your lips symbolically if you cannot drink."},{label:"Background:", text:"Origin uncertain. A popular explanation links water to the river Lethe and to toasts for the dead, but there is no solid evidence for it."}], freq: "high", gloss: "toasting with water brings bad luck — seven years of misfortune in love" },
     { pt: "Não cortes as unhas à sexta-feira", en: "Literal: Don't cut your nails on Friday. Meaning: Cutting fingernails on a Friday brings bad luck — it's the day the Devil cuts his. A secondary variant extends the ban to Tuesday evenings. Background: Friday carries ill-omen quality in Catholic Portugal as the day of the Crucifixion. Documented in Portuguese popular folklore: Não deve cortar-se as unhas à Sexta-Feira, porque é nesse dia que o Diabo corta as dele.", enRich: [{label:"Literal:", text:"Don't cut your nails on Friday."},{label:"Meaning:", text:"Cutting fingernails on a Friday brings bad luck — it's the day the Devil cuts his. A secondary variant extends the prohibition to Tuesday evenings."},{label:"Background:", text:"Friday carries ill-omen quality in Catholic Portugal as the day of the Crucifixion. Documented in Portuguese folklore: Não deve cortar-se as unhas à Sexta-Feira, porque é nesse dia que o Diabo corta as dele."}], freq: "mid", gloss: "don't cut nails on Friday — it's the day the Devil cuts his" },
-    { pt: "Não ponhas a mala no chão, senão o dinheiro vai-se embora", en: "Literal: Don't put the bag on the floor, or the money will go away. Meaning: Placing a handbag, purse, or wallet on the floor causes financial misfortune. Older Portuguese women will physically stop strangers from setting bags down in restaurants. Background: Actively practised across Portugal today. The bag represents your financial life; placing it on the ground sends your money downward and away.", enRich: [{label:"Literal:", text:"Don't put the bag on the floor, or the money will go away."},{label:"Meaning:", text:"Placing a handbag, purse, or wallet on the floor causes financial misfortune. Older Portuguese women will physically stop strangers from setting bags down in restaurants and cafés."},{label:"Background:", text:"Actively practised across Portugal today. Sympathetic magic — the bag represents your financial life; placing it on the ground sends your money downward and away."}], freq: "high", gloss: "don't put your bag on the floor or your money will go away" },
-    { pt: "Nunca devem estar treze pessoas à mesa", en: "Literal: There should never be thirteen people at the table. Meaning: Thirteen people dining together brings bad luck; in some versions death — specifically to the youngest present. Background: Primary stated origin is the Last Supper — Judas was the thirteenth to arrive. The targeting of the youngest is a distinctly Portuguese inflection.", enRich: [{label:"Literal:", text:"There should never be thirteen people at the table."},{label:"Meaning:", text:"Thirteen people dining together brings bad luck; in some versions death — specifically to the youngest person present."},{label:"Background:", text:"The Last Supper is the primary stated origin: Judas was the thirteenth to arrive and one person at that table died. The targeting of the youngest is a distinctly Portuguese inflection."}], freq: "high", gloss: "thirteen people at the table brings bad luck; the youngest is most at risk" },
-    { pt: "O azul afasta o mau-olhado", en: "Literal: Blue wards off the evil eye (mau-olhado). Meaning: An envious gaze, even unintentional, can cause illness, financial loss, or relationship failure. Blue is the protective colour; white houses with blue-painted window and door frames shield the home. Also called olho-gordo (fat eye). Background: Ancient belief pre-dating Christianity in Portugal. Blue connects to the sea and the Virgin Mary. Protective amulets include the olho-turco (Turkish eye / Nazar).", enRich: [{label:"Literal:", text:"Blue wards off the evil eye (mau-olhado)."},{label:"Meaning:", text:"An envious gaze, even unintentional, can cause real harm — illness, financial loss, relationship failure. Blue is the protective colour; white houses with blue window and door frames shield the home. Also called olho-gordo (fat eye). Amulets include the olho-turco (Turkish eye / Nazar)."},{label:"Background:", text:"Ancient belief pre-dating Christianity in Portugal, absorbed into Catholic folk practice. Blue connects to the sea and the Virgin Mary."}], freq: "high", gloss: "blue wards off the evil eye — envy-driven gaze that causes real harm" },
+    { pt: "Não ponhas a mala no chão, senão o dinheiro vai-se embora", en: "Literal: Don't put the bag on the floor, or the money will go away. Meaning: Placing a handbag, purse, or wallet on the floor causes financial misfortune. Older Portuguese women will often warn you not to set a bag down. Background: Actively practised across Portugal today. The bag represents your financial life; placing it on the ground sends your money downward and away.", enRich: [{label:"Literal:", text:"Don't put the bag on the floor, or the money will go away."},{label:"Meaning:", text:"Placing a handbag, purse, or wallet on the floor causes financial misfortune. Older Portuguese women will often warn you not to set a bag down in restaurants and cafés."},{label:"Background:", text:"Actively practised across Portugal today. Sympathetic magic — the bag represents your financial life; placing it on the ground sends your money downward and away."}], freq: "high", gloss: "don't put your bag on the floor or your money will go away" },
+    { pt: "Nunca devem estar treze pessoas à mesa", en: "Literal: There should never be thirteen people at the table. Meaning: Thirteen people dining together brings bad luck; in some versions death within the year for one of those present. Background: Usually linked to the Last Supper, where Judas was the thirteenth guest. The same belief is found across Europe.", enRich: [{label:"Literal:", text:"There should never be thirteen people at the table."},{label:"Meaning:", text:"Thirteen people dining together brings bad luck; in some versions death within the year for one of those present."},{label:"Background:", text:"Usually linked to the Last Supper, where Judas was the thirteenth guest. The same belief is found across Europe."}], freq: "high", gloss: "thirteen people at the table brings bad luck" },
+    { pt: "O azul afasta o mau-olhado", en: "Literal: Blue wards off the evil eye (mau-olhado). Meaning: An envious gaze, even unintentional, can cause illness, financial loss, or relationship failure. Blue is the protective colour; white houses with blue-painted window and door frames shield the home. Brazil also says olho-gordo (fat eye). Background: Ancient belief pre-dating Christianity in Portugal. Blue connects to the sea and the Virgin Mary. Protective amulets include the olho-turco (Turkish eye / Nazar).", enRich: [{label:"Literal:", text:"Blue wards off the evil eye (mau-olhado)."},{label:"Meaning:", text:"An envious gaze, even unintentional, can cause real harm — illness, financial loss, relationship failure. Blue is the protective colour; white houses with blue window and door frames shield the home. Brazil also says olho-gordo (fat eye). Amulets include the olho-turco (Turkish eye / Nazar)."},{label:"Background:", text:"Ancient belief pre-dating Christianity in Portugal, absorbed into Catholic folk practice. Blue connects to the sea and the Virgin Mary."}], freq: "high", gloss: "blue wards off the evil eye — envy-driven gaze that causes real harm" },
     { pt: "O pão não deve ser posto na mesa virado para baixo", en: "Literal: Bread should not be placed on the table upside-down. Meaning: Inverting a loaf disrespects it and invites misfortune into the home. Background: Bread occupies a near-sacred place in Portuguese culture as a symbol of sustenance and faith. The rule is passed down without explanation in traditional — especially rural — households.", enRich: [{label:"Literal:", text:"Bread should not be placed on the table upside-down."},{label:"Meaning:", text:"Inverting a loaf of bread on the table disrespects it and invites misfortune into the home."},{label:"Background:", text:"Bread occupies a near-sacred place in Portuguese culture as a symbol of sustenance and faith. The rule is passed down as given, without explanation, in traditional households — especially rural ones."}], freq: "mid", gloss: "bread must never be placed upside-down on the table — it invites misfortune" },
-    { pt: "Partir um espelho traz sete anos de azar", en: "Literal: Breaking a mirror brings seven years of bad luck. Meaning: A broken mirror is one of the most feared omens. Background: Traced to Roman belief that mirrors held fragments of the soul — breaking one ruptures your spiritual wellbeing. The Romans believed the soul regenerated every seven years, hence the duration.", enRich: [{label:"Literal:", text:"Breaking a mirror brings seven years of bad luck."},{label:"Meaning:", text:"A broken mirror is one of the most feared omens."},{label:"Background:", text:"Traced to Roman belief that mirrors held fragments of the soul — breaking one ruptures your spiritual wellbeing. The Romans believed the soul regenerated every seven years, hence the duration of the misfortune."}], freq: "high", gloss: "breaking a mirror brings seven years of bad luck" },
+    { pt: "Partir um espelho traz sete anos de azar", en: "Literal: Breaking a mirror brings seven years of bad luck. Meaning: A broken mirror is one of the most feared omens. Background: Popularly traced to Roman ideas about mirrors and the soul, including a seven-year cycle of renewal; the attribution is traditional rather than documented.", enRich: [{label:"Literal:", text:"Breaking a mirror brings seven years of bad luck."},{label:"Meaning:", text:"A broken mirror is one of the most feared omens."},{label:"Background:", text:"Popularly traced to Roman ideas about mirrors and the soul, including a seven-year cycle of renewal; the attribution is traditional rather than documented."}], freq: "high", gloss: "breaking a mirror brings seven years of bad luck" },
     { pt: "Passar por baixo de uma escada dá azar", en: "Literal: Walking under a ladder brings bad luck. Meaning: Never walk through the triangle formed by a ladder leaning against a wall. Background: In Christian symbolism, disrupting a triangle (the Holy Trinity) invites misfortune. Shared across Europe but firmly embedded in Portugal.", enRich: [{label:"Literal:", text:"Walking under a ladder brings bad luck."},{label:"Meaning:", text:"Never walk through the triangle formed by a ladder leaning against a wall."},{label:"Background:", text:"The ladder against a wall forms a triangle; in Christian symbolism disrupting a triangle (the Holy Trinity) invites misfortune. Shared across Europe but firmly embedded in Portugal."}], freq: "high", gloss: "walking under a ladder brings bad luck" },
-    { pt: "Pé frio — ter o pé frio traz azar aos outros", en: "Literal: Cold foot — having a cold foot brings bad luck to others. Meaning: A person described as pé frio brings misfortune to those around them by their mere presence, particularly at sporting events or card games. The opposite is pé quente (warm foot). Background: Rooted in centuries of Portuguese folk belief associating body warmth with vitality and fortune. Now also a fully embedded idiom used without irony by people who consider themselves unsuperstitious.", enRich: [{label:"Literal:", text:"Cold foot — having a cold foot brings bad luck to others."},{label:"Meaning:", text:"A person described as pé frio brings misfortune to those around them by their mere presence, particularly at sporting events or card games. The opposite is pé quente (warm foot)."},{label:"Background:", text:"Rooted in centuries-old Portuguese folk belief associating body warmth with vitality and fortune. Now also a fully embedded idiom used casually by people who consider themselves entirely unsuperstitious."}], freq: "high", gloss: "a pé frio person brings bad luck to those around them by their presence" },
+    { pt: "Pé frio — ter o pé frio traz azar aos outros", en: "Literal: Cold foot — having a cold foot brings bad luck to others. Meaning: A person described as pé frio brings misfortune to those around them by their mere presence, particularly at sporting events or card games. The opposite is pé quente (warm foot). Background: The expression is strongest in Brazilian football slang; in Portugal it is understood, but calling someone azarento or saying they dão azar is more usual.", enRich: [{label:"Literal:", text:"Cold foot — having a cold foot brings bad luck to others."},{label:"Meaning:", text:"A person described as pé frio brings misfortune to those around them by their mere presence, particularly at sporting events or card games. The opposite is pé quente (warm foot)."},{label:"Background:", text:"The expression is strongest in Brazilian football slang; in Portugal it is understood, but calling someone azarento or saying they dão azar is more usual."}], freq: "high", gloss: "a pé frio person brings bad luck to those around them by their presence" },
     { pt: "Roupa do avesso afasta as bruxas", en: "Literal: Inside-out clothing drives away witches. Meaning (older): Inverted garments confuse or repel bruxas. Meaning (modern, more common): Accidentally wearing clothes inside-out means money or good news is coming — do not correct it or the luck is cancelled. Background: Rooted in Portugal's deep bruxa tradition, which predates Christianity. Witches were believed to be disoriented by inversions of normal order.", enRich: [{label:"Literal:", text:"Inside-out clothing drives away witches."},{label:"Meaning:", text:"Older reading: inverted garments confuse or repel bruxas. More common modern reading: accidentally wearing clothes inside-out means money or good news is coming — do not correct it or the luck is cancelled."},{label:"Background:", text:"Rooted in Portugal's deep bruxa tradition, which predates Christianity. Witches were believed to be disoriented by inversions of normal order."}], freq: "mid", gloss: "wearing clothes inside-out wards off witches; accidentally doing so means money is coming" },
-    { pt: "Uma aranha em casa traz boa sorte e prosperidade", en: "Literal: A spider in the house brings good luck and prosperity. Meaning: Finding a spider in your home is a good omen signalling incoming wealth and protection. Killing it reverses the luck. Background: Medieval Portuguese belief held that spider webs caught malevolent spirits before they could reach the family. The spider's methodical web-building made it a symbol of industry rewarded.", enRich: [{label:"Literal:", text:"A spider in the house brings good luck and prosperity."},{label:"Meaning:", text:"Finding a spider in your home is a good omen signalling incoming wealth and protection. Killing it reverses the luck."},{label:"Background:", text:"Medieval Portuguese belief held that spider webs caught malevolent spirits before they could reach the family. The spider's methodical web-building made it a symbol of industry rewarded."}], freq: "mid", gloss: "a spider in the house is a good omen — wealth and protection; killing it reverses the luck" },
+    { pt: "Uma aranha em casa traz boa sorte e prosperidade", en: "Literal: A spider in the house brings good luck and prosperity. Meaning: Finding a spider in your home is a good omen signalling incoming wealth and protection. Killing it reverses the luck. Background: A widespread folk belief; the explanations offered for it (webs catching bad spirits, the spider as a symbol of industry) are popular rather than documented.", enRich: [{label:"Literal:", text:"A spider in the house brings good luck and prosperity."},{label:"Meaning:", text:"Finding a spider in your home is a good omen signalling incoming wealth and protection. Killing it reverses the luck."},{label:"Background:", text:"A widespread folk belief; the explanations offered for it (webs catching bad spirits, the spider as a symbol of industry) are popular rather than documented."}], freq: "mid", gloss: "a spider in the house is a good omen — wealth and protection; killing it reverses the luck" },
     { pt: "Varrer os pés de alguém faz com que nunca se case", en: "Literal: Sweeping someone's feet makes them never get married. Meaning: If a broom touches your feet while someone sweeps, you are cursed to remain unmarried — or suffer misfortune in love. Remedy: spit on the broom immediately, or step over it. Background: One of Portugal's most widely known superstitions. Comes up during household cleaning; a brush of bristles against a foot prompts shouts and laughter in equal measure.", enRich: [{label:"Literal:", text:"Sweeping someone's feet makes them never get married."},{label:"Meaning:", text:"If a broom touches your feet while someone sweeps, you are cursed to remain unmarried — or suffer misfortune in love. The remedy is to spit on the broom immediately, or step over it."},{label:"Background:", text:"One of Portugal's most widely known superstitions. Comes up during household cleaning; a brush of bristles against a foot prompts shouts and laughter in equal measure."}], freq: "high", gloss: "sweeping someone's feet with a broom curses them to remain unmarried" },
   ]},
 ];
@@ -1118,7 +1335,7 @@ const IDIOMS = [
   { pt: "Chorar sobre o leite derramado", en: "To cry over spilled milk", when: "Regretting something that can't be undone", register: "neutral", freq: "common" },
   { pt: "Chover a cântaros", en: "To rain in jugs", when: "It's raining very heavily", register: "neutral", freq: "common" },
   { pt: "Comer e calar", en: "To eat and shut up", when: "Accepting something without complaining", register: "informal", freq: "common" },
-  { pt: "Comer gato", en: "To eat cat", when: "Eating something of bad or suspicious quality", register: "colloquial", freq: "occasional" },
+  { pt: "Comer gato por lebre", en: "To eat cat instead of hare", when: "Being cheated — getting something inferior to what you were promised or paid for", register: "colloquial", freq: "common" },
   { pt: "Comprar gato por lebre", en: "To buy a cat thinking it's a hare", when: "Being deceived or scammed", register: "neutral", freq: "common" },
   { pt: "Custar os olhos da cara", en: "Costing the eyes of the face", when: "Something is extremely expensive", register: "neutral", freq: "common" },
   { pt: "Dar à sola", en: "To give to the sole of your shoe", when: "To flee quickly", register: "colloquial", freq: "occasional" },
@@ -1179,7 +1396,7 @@ const IDIOMS = [
   { pt: "Sair a correr como alma penada", en: "To run like a tormented soul", when: "Running away in panic", register: "colloquial", freq: "occasional" },
   { pt: "Sem pés nem cabeça", en: "Without feet or head", when: "Something makes no sense at all", register: "neutral", freq: "common" },
   { pt: "Ser uma pessoa de poucas palavras", en: "To be a person of few words", when: "Someone who doesn't talk much", register: "neutral", freq: "common" },
-  { pt: "Só para Inglês ver", en: "Just for an English person to see", when: "Doing something purely for appearances or show", register: "neutral", freq: "common" },
+  { pt: "Só para inglês ver", en: "Just for an English person to see", when: "Doing something purely for appearances or show", register: "neutral", freq: "common" },
   { pt: "Tu pensas que és a última gota de água no deserto?", en: "You think you're the last drop of water in the desert?", when: "Said to someone being arrogant or overestimating their own importance", register: "colloquial", freq: "common" },
   { pt: "Ter a pulga atrás da orelha", en: "To have a flea behind the ear", when: "Being suspicious about something", register: "colloquial", freq: "common" },
   { pt: "Ter as costas quentes", en: "To have warm backs", when: "Having powerful protection or connections", register: "colloquial", freq: "common" },
@@ -1197,7 +1414,7 @@ const IDIOMS = [
   { pt: "Viajar na maionese", en: "To travel in the mayonnaise", when: "Talking nonsense or drifting into irrelevant thoughts. Brazilian slang, heard in Portugal mainly among young people", register: "colloquial", freq: "occasional" },
   { pt: "Vai lá fora ver se está a chover", en: "Go outside and see if it's raining", when: "Dismissing someone — telling them to get out of the way or stop bothering you", register: "colloquial", freq: "common" },
   { pt: "Este deve comer gelados com a testa", en: "This one must eat ice cream with their forehead", when: "Said of someone who is very dim-witted", register: "colloquial", freq: "occasional" },
-  { pt: "Ainda tens de dar muita corda aos sapatos", en: "You still have a lot of rope to give your shoes", when: "You have a lot of living/growing still ahead of you — said to someone young or inexperienced. Colloquially also heard as 'tens que dar' though 'tens de' is standard EP.", register: "colloquial", freq: "occasional" },
+  { pt: "Dar corda aos sapatos", en: "To wind up your shoes", when: "To get a move on; to hurry off or leave quickly", register: "colloquial", freq: "occasional" },
   { pt: "Quem não chora, não mama", en: "Those who don't cry, don't get fed", when: "The squeaky wheel gets the grease — you have to speak up to get what you need", register: "neutral", freq: "common" },
   { pt: "Vai dar uma volta ao bilhar grande", en: "Go take a walk around the big billiards table", when: "Telling someone to get lost — go take a very long walk", register: "colloquial", freq: "occasional" },
   { pt: "Tás a encher chouriços", en: "You're stuffing sausages", when: "You're talking nonsense; also said of someone being lazy or wasting time on something pointless", register: "colloquial", freq: "common" },
@@ -1487,7 +1704,7 @@ const COGNATES = [
     { pt: "o campeão", en: "champion" }, { pt: "o ladrão", en: "thief/robber" }, { pt: "o leão", en: "lion" }, { pt: "o patrão", en: "boss/patron" },
   ], exceptions: [] },
   { section: "-OR → -OR/A", rule: "Masculine -or, feminine -ora.", items: [
-    { pt: "o criador / a criadora", en: "creator" }, { pt: "o ditador / a ditadora", en: "dictator" }, { pt: "o professor / a professora", en: "professor" },
+    { pt: "o criador / a criadora", en: "creator" }, { pt: "o ditador / a ditadora", en: "dictator" }, { pt: "o professor / a professora", en: "teacher / professor" },
   ], exceptions: [] },
   { section: "-OUS → -OSO/A", rule: "Adjective agrees with gender of noun.", items: [
     { pt: "curioso/a", en: "curious" }, { pt: "famoso/a", en: "famous" }, { pt: "delicioso/a", en: "delicious" }, { pt: "generoso/a", en: "generous" },
@@ -1540,7 +1757,7 @@ const MEDIA_SECTIONS = [
     { label: "Audiolivros", links: [
       { label: "Imprensa Nacional — Audiolivros", url: "https://imprensanacional.pt/digitais/audiolivros/", desc: "Audiobooks produced and distributed by Portugal's national press" },
       { label: "Bertrand — Audiolivros em Português", url: "https://www.bertrand.pt/arvoretematica/audiolivros-em-portugues/25188x25189/P", desc: "Portuguese-language audiobook catalogue from Bertrand bookshop" },
-      { label: "Audiolivros — Playlist (YouTube)", url: "https://www.youtube.com/playlist?list=PLJrrzPTVK9DeTyGHEufvbmRpEPDsErlIp", desc: "Portuguese-language audiobooks of classic EP literature — Eça de Queiroz, Pessoa, Camões, Gil Vicente — read in European Portuguese." },
+      { label: "Audiolivros — Playlist (YouTube)", url: "https://www.youtube.com/playlist?list=PLJrrzPTVK9DeTyGHEufvbmRpEPDsErlIp", desc: "Portuguese-language audiobooks of classic EP literature — Eça de Queirós, Pessoa, Camões, Gil Vicente — read in European Portuguese." },
       { label: "Contos Portugueses — Playlist (YouTube)", url: "https://www.youtube.com/playlist?list=PLQ7SbCg65jTLZsvPsyBDg_KQYuMZBIymC", desc: "FnacPortugal's storytime series — read-alouds of Portuguese children's books, primarily for ages 3–8." },
     ]},
     { label: "Canais YouTube", links: [
@@ -1617,7 +1834,7 @@ const MEDIA_SECTIONS = [
     { label: "RTP3 / RTP Notícias — Direto", url: "https://www.rtp.pt/play/direto/rtp3", desc: "Live stream of RTP3 — Portugal's 24-hour rolling news channel" },
     { label: "RTP Play — Arquivo e On-Demand", url: "https://www.rtp.pt/play/", desc: "Full on-demand catalogue from RTP — Portugal's national public broadcaster" },
     { label: "Arquivos RTP", url: "https://arquivos.rtp.pt/", desc: "RTP's full historical archive — decades of Portuguese news, culture, and television" },
-    { label: "Porto Canal — Direto", url: "https://portocanal.sapo.pt/live", desc: "Live stream of Porto Canal — regional channel covering the north of Portugal" },
+    { label: "Porto Canal — Direto", url: "https://portocanal.fcporto.pt/direto", desc: "Live stream of Porto Canal — regional channel covering the north of Portugal" },
     { label: "SIC — Direto", url: "https://www.sic.pt/direto", desc: "Live stream of SIC — Portugal's first private television channel" },
     { label: "SIC Notícias — Direto", url: "https://sicnoticias.pt/direto", desc: "Live stream of SIC Notícias — SIC's 24-hour news channel" },
     { label: "Opto SIC — On-Demand", url: "https://opto.sic.pt/", desc: "SIC's subscription on-demand platform — Portuguese and international content" },
@@ -1764,7 +1981,7 @@ const MEDIA_SECTIONS = [
   { id: "s12", pt: "Rádio", en: "Radio", links: [
     { label: "Radio Garden — Portugal", url: "https://radio.garden/visit/portugal/lVedGqUL", desc: "Interactive globe letting you tune into live Portuguese radio stations by location" },
     { label: "Radio.pt — Todas as Estações PT", url: "https://www.radio.pt/country/portugal", desc: "Directory and streaming access to all Portuguese radio stations" },
-    { label: "TSF — Direto", url: "https://www.tsf.pt/direto/", desc: "Live stream of TSF — Portugal's leading all-news radio station" },
+    { label: "TSF — Direto", url: "https://www.tsf.pt/", desc: "Live stream of TSF — Portugal's leading all-news radio station (use the Ouvir em direto button on the home page)" },
 
   ]},
   { id: "s16", pt: "Desporto", en: "Sport", links: [
@@ -1983,7 +2200,7 @@ const SLANG = [
     { pt: "parvo / parva", en: "twit / idiot (very EP)", example_pt: "Não sejas parvo, isso não funciona assim.", example_en: "Don't be an idiot, that's not how it works." },
     { pt: "tonto / tonta", en: "daft / dizzy fool", example_pt: "És mesmo tonto, não viste que era uma armadilha?", example_en: "You're really daft, couldn't you see it was a trap?" },
     { pt: "palerma", en: "dimwit / numpty", example_pt: "O palerma nem percebeu que estava a ser enganado.", example_en: "The dimwit didn't even realise he was being conned." },
-    { pt: "lorpa", en: "clumsy dimwit", example_pt: "Parte tudo o lorpa, não lhe emprestes nada.", example_en: "The clumsy oaf breaks everything, don't lend him anything." },
+    { pt: "lorpa", en: "dolt / simpleton (easily fooled)", example_pt: "Não sejas lorpa, aquilo é uma burla.", example_en: "Don't be a sucker, that's a scam." },
     { pt: "bronco / bronca", en: "thick / boorish oaf", example_pt: "Que bronco, nem sabe como se porta à mesa.", example_en: "What a boor, he doesn't even know how to behave at the table." },
     { pt: "chato / chata", en: "bore / pain in the arse", example_pt: "Que chato, só fala de futebol.", example_en: "What a bore, all he talks about is football." },
     { pt: "chato como a potassa", en: "massive bore (lit: as tiresome as potash)", example_pt: "A reunião foi uma seca, o gajo é chato como a potassa.", example_en: "The meeting was a drag, the bloke is a complete bore." },
@@ -2007,7 +2224,7 @@ const SLANG = [
     { pt: "brigado / brigada", en: "thanks (obrigado/a)", example_pt: "Brigado, foste muito simpático.", example_en: "Thanks, you were very kind." },
     { pt: "s'calhar", en: "maybe / perhaps (se calhar)", example_pt: "S'calhar é melhor ligares antes de ir.", example_en: "Maybe you'd better call before you go." },
     { pt: "'pera aí", en: "hang on (espera aí)", example_pt: "'Pera aí, já volto.", example_en: "Hang on, I'll be right back." },
-    { pt: "né?", en: "isn't it? / right? (não é?)", example_pt: "Está muito caro, né?", example_en: "It's very expensive, right?" },
+    { pt: "né?", en: "isn't it? / right? (não é?) — Brazil-associated; in Portugal 'não é?' or 'pois não?' is more usual", example_pt: "Está muito caro, né?", example_en: "It's very expensive, right?" },
     { pt: "ya", en: "yeah (ubiquitous)", example_pt: "Ya, percebi o que quiseste dizer.", example_en: "Yeah, I got what you meant." },
     { pt: "tás a ver?", en: "you see? / know what I mean?", example_pt: "Fiz tudo como mandaram e ainda assim reclamaram, tás a ver?", example_en: "I did everything as instructed and they still complained, you see?" },
   ]},
@@ -2229,7 +2446,7 @@ const GRAMMAR_TOPICS = [
     sections: [
       { title: "EP uses articles before names", body: "Unlike English and BP (in some contexts), EP places the definite article before first names and proper nouns in conversation: 'A Maria chegou.' (Maria arrived.) 'O João está aqui.' (João is here.) Omitting the article sounds formal or literary in EP." },
       { title: "Definite articles", body: "Masculine: o (sing), os (pl). Feminine: a (sing), as (pl). Contract with prepositions: a+o=ao, a+a=à, de+o=do, de+a=da, em+o=no, em+a=na, por+o=pelo, por+a=pela." },
-      { title: "Indefinite articles", body: "Masculine: um (sing), uns (pl). Feminine: uma (sing), umas (pl). Contract with em: em+um=num, em+uma=numa. 'Num café' (in a café). No contraction with de or a." },
+      { title: "Indefinite articles", body: "Masculine: um (sing), uns (pl). Feminine: uma (sing), umas (pl). Contract with em: em+um=num, em+uma=numa. 'Num café' (in a café). With de the contraction is optional (de um / dum, de uma / duma); there is no contraction with a." },
       { title: "When to omit the article", body: "Omit before: unmodified professions after ser ('Sou professor.'), nationalities after ser ('É portuguesa.'), days of the week without preposition ('Chegou segunda-feira.'), and in many set expressions ('Tenho fome.', 'Tenho razão.')." },
     ],
   },
@@ -2239,7 +2456,7 @@ const GRAMMAR_TOPICS = [
       { title: "What are clitics?", body: "Clitic pronouns (me, te, se, o, a, lhe, nos, vos, os, as, lhes) attach to verbs. EP and BP place them in opposite positions — this is one of the most important EP/BP differences." },
       { title: "Enclisis — EP default (after verb)", body: "In EP, the default in affirmative sentences is to place the clitic AFTER the verb with a hyphen: 'Vejo-o.' (I see him.) 'Chamo-me João.' (My name is João.) This feels unnatural to learners of BP, where preclisis (before the verb) is standard." },
       { title: "Proclisis — before the verb", body: "In EP, clitics go BEFORE the verb after: negatives ('Não o vejo.'), subordinate conjunctions ('quando o vires'), question words ('Quem te disse?'), certain adverbs ('Também me disse.'), and relative pronouns ('o homem que me ligou')." },
-      { title: "Mesoclisis — inside the verb (future/conditional)", body: "Unique to EP: in the future and conditional, the clitic inserts INSIDE the verb form: 'Ver-te-ei amanhã.' (I will see you tomorrow.) 'Dir-lhe-ia...' (I would tell him/her...) This is formal but still used in written EP." },
+      { title: "Mesoclisis — inside the verb (future/conditional)", body: "Kept in EP (rare in Brazil): in the future and conditional, the clitic inserts INSIDE the verb form: 'Ver-te-ei amanhã.' (I will see you tomorrow.) 'Dir-lhe-ia...' (I would tell him/her...) This is formal but still used in written EP." },
       { title: "Common clitic forms", body: "o/a (him/her/it, direct object) · lhe (to him/her, indirect object) · me (me/to me) · te (you/to you, informal) · se (himself/herself/themselves/reflexive) · nos (us/to us). After -r, -s, -z verb endings: o→lo, a→la (dá-lo, fê-lo)." },
     ],
   },
@@ -2255,7 +2472,7 @@ const GRAMMAR_TOPICS = [
   {
     id: "personal_infinitive", label: "Personal Infinitive",
     sections: [
-      { title: "What it is", body: "The personal infinitive is an inflected infinitive unique to Portuguese — it agrees with the subject just like a conjugated verb but has the form of an infinitive. It has no direct equivalent in English, Spanish, French, or Italian." },
+      { title: "What it is", body: "The personal infinitive is an inflected infinitive found in Portuguese (and Galician) — it agrees with the subject just like a conjugated verb but has the form of an infinitive. It has no direct equivalent in English, Spanish, French, or Italian." },
       { title: "Forms", body: "eu: falar · tu: falares · ele/ela: falar · nós: falarmos · vós: falardes · eles/elas: falarem. The 1st and 3rd person singular are identical to the uninflected infinitive." },
       { title: "When to use it", body: "After prepositions when the subject of the infinitive differs from the main clause: 'É importante vocês fazerem isso.' (It's important for you to do that.) 'Depois de chegares, liga-me.' (After you arrive, call me.) 'Para eles saberem...' (For them to know...)" },
       { title: "vs. the subjunctive", body: "Both can express subordinate clauses, but the personal infinitive follows prepositions while the subjunctive follows conjunctions. 'Para que fales' (conj. + subj.) vs 'Para falares' (prep. + pers. inf.) — same meaning, both correct, infinitive is more common in spoken EP." },
@@ -2273,7 +2490,7 @@ const GRAMMAR_TOPICS = [
   {
     id: "ser_estar", label: "Ser vs. Estar",
     sections: [
-      { title: "Ser — permanent or defining", body: "Use SER for: identity and origin ('Sou americano.'), permanent characteristics ('A neve é branca.'), profession ('É médico.'), time and dates ('São três horas.'), material ('A mesa é de madeira.'), and passive voice with past participle." },
+      { title: "Ser — identity and defining traits", body: "Use SER for: identity and origin ('Sou americano.'), defining characteristics ('A neve é branca.'), profession ('É médico.'), time and dates ('São três horas.'), material ('A mesa é de madeira.'), and passive voice with past participle." },
       { title: "Estar — temporary states", body: "Use ESTAR for: temporary conditions ('Estou cansado.' — I'm tired right now), location of people/things ('Estou em Lisboa.'), ongoing actions (estar a + infinitive: 'Estou a comer.'), and emotional states ('Estou feliz hoje.')." },
       { title: "EP progressive: estar a + infinitive", body: "EP uses 'estar a + infinitive' for ongoing actions: 'Estou a falar.' (I am speaking.) BP uses 'estar + gerund': 'Estou falando.' Never use the gerund form for ongoing actions in EP — it sounds Brazilian." },
       { title: "Tricky cases", body: "'Estar morto' (to be dead — a state) vs 'Ser morto' (to be killed — passive). Location: 'A cidade é bonita' (the city is beautiful — characteristic) vs 'A cidade está cheia' (the city is full — current state). 'Ser casado' (to be married — status) is common in EP even though marriage could be considered temporary." },
@@ -2301,7 +2518,7 @@ const GRAMMAR_TOPICS = [
     sections: [
       { title: "Basic SVO order", body: "EP follows Subject-Verb-Object order like English: 'O Pedro come a sopa.' (Pedro eats the soup). The subject is often dropped entirely since the verb ending identifies it: 'Como a sopa.' (I eat the soup.)" },
       { title: "Adjective placement", body: "Most descriptive adjectives follow the noun: 'um carro vermelho' (a red car). Adjectives that precede the noun carry a more subjective or emphatic meaning: 'um grande homem' (a great man) vs 'um homem grande' (a big/tall man)." },
-      { title: "Question word order", body: "Yes/no questions use rising intonation with no word order change: 'Falas português?' Wh-questions move the question word to the front: 'Onde moras?' In formal EP, the subject may invert after the verb: 'Onde mora o Pedro?'" },
+      { title: "Question word order", body: "Yes/no questions use rising intonation with no word order change: 'Falas português?' Wh-questions move the question word to the front: 'Onde moras?' After a question word the subject normally follows the verb, in every register: 'Onde mora o Pedro?'" },
       { title: "Negation", body: "Place 'não' directly before the verb: 'Não falo inglês.' Double negation is standard in EP: 'Não vi nada.' (I didn't see anything — literally 'I didn't see nothing.') This is grammatically correct, not a mistake." },
       { title: "Clitic pronoun placement", body: "EP defaults to enclisis: the clitic follows the verb, joined by a hyphen: 'Ele viu-me.' (He saw me.) Proclisis — clitic before the verb — is required after negation, subordinating conjunctions, question words, and certain adverbs: 'Não me viu.' / 'Quando me viste?' In the future and conditional tenses, the clitic inserts inside the verb form (mesoclisis): 'Ver-te-ei amanhã.' (I will see you tomorrow.) Placing a clitic before the verb in an affirmative main clause (as is standard in BP) is non-standard in EP." },
       { title: "Progressive construction", body: "EP forms the progressive with 'estar a + infinitive': 'Estou a trabalhar.' (I am working.) The gerund form used in BP ('Estou trabalhando.') is not used in EP. This construction applies in all tenses: 'Estava a chover.' (It was raining.) / 'Vou estar a esperar.' (I will be waiting.)" },
@@ -2372,7 +2589,7 @@ const OPPOSITES = [
   { category: "ESPACIAL / DIRECIONAL", freq: "high", a: { pt: "o começo", en: "beginning" }, b: { pt: "o fim", en: "end" }, sentence: "O começo da história é animado, mas o fim é melancólico." },
   { category: "ESPACIAL / DIRECIONAL", freq: "mid", a: { pt: "o início", en: "start" }, b: { pt: "o final", en: "finish" }, disambig: "(events/formal)", sentence: "O início da corrida foi caótico, mas o final foi emocionante." },
   { category: "ESTADO / MOVIMENTO", freq: "mid", a: { pt: "o movimento", en: "movement" }, b: { pt: "a imobilidade", en: "stillness" }, sentence: "O movimento constante da cidade contrasta com a imobilidade da madrugada." },
-  { category: "ESTADO / MOVIMENTO", freq: "mid", a: { pt: "o movimento", en: "movement" }, b: { pt: "o repouso", en: "rest" }, disambig: "(colloquial)", sentence: "O médico recomendou alternar o movimento suave com o repouso total." },
+  { category: "ESTADO / MOVIMENTO", freq: "mid", a: { pt: "o movimento", en: "movement" }, b: { pt: "o repouso", en: "rest" }, sentence: "O médico recomendou alternar o movimento suave com o repouso total." },
   { category: "ESTADO / MOVIMENTO", freq: "high", a: { pt: "a chegada", en: "arrival" }, b: { pt: "a partida", en: "departure" }, sentence: "A chegada foi festejada com abraços, e a partida com lágrimas." },
   { category: "ESTADO / MOVIMENTO", freq: "mid", a: { pt: "o avanço", en: "advance" }, b: { pt: "o recuo", en: "retreat" }, sentence: "O avanço das negociações foi interrompido por um recuo inesperado." },
   { category: "ESTADO / MOVIMENTO", freq: "low", a: { pt: "a aceleração", en: "acceleration" }, b: { pt: "a travagem", en: "braking" }, disambig: "(PT-PT specific)", sentence: "A aceleração brusca seguida de uma travagem forte danifica os travões." },
@@ -2382,13 +2599,13 @@ const OPPOSITES = [
   { category: "FÍSICO / SENSORIAL", freq: "mid", a: { pt: "o calor", en: "warmth" }, b: { pt: "a frescura", en: "coolness" }, disambig: "(moderate contrast)", sentence: "O calor da lareira deu lugar à frescura da brisa noturna." },
   { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "a luz", en: "light" }, b: { pt: "a escuridão", en: "darkness" }, disambig: "(physical)", sentence: "A luz do candeeiro mal vencia a escuridão daquele corredor." },
   { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "o som", en: "sound" }, b: { pt: "o silêncio", en: "silence" }, sentence: "O som do rio foi gradualmente substituído pelo silêncio absoluto da floresta." },
-  { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "o barulho", en: "noise" }, b: { pt: "o silêncio", en: "silence" }, disambig: "(colloquial)", sentence: "O barulho da festa durou até às três da manhã; depois voltou o silêncio." },
+  { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "o barulho", en: "noise" }, b: { pt: "o silêncio", en: "silence" }, sentence: "O barulho da festa durou até às três da manhã; depois voltou o silêncio." },
   { category: "FÍSICO / SENSORIAL", freq: "mid", a: { pt: "a dureza", en: "hardness" }, b: { pt: "a suavidade", en: "softness" }, sentence: "A dureza do granito contrasta com a suavidade da argila húmida." },
-  { category: "FÍSICO / SENSORIAL", freq: "low", a: { pt: "a dureza", en: "hardness" }, b: { pt: "a macieza", en: "softness" }, disambig: "(PT-PT colloquial)", sentence: "A dureza do colchão velho era insuportável; a macieza do novo foi uma revelação." },
+  { category: "FÍSICO / SENSORIAL", freq: "low", a: { pt: "a dureza", en: "hardness" }, b: { pt: "a macieza", en: "softness" }, sentence: "A dureza do colchão velho era insuportável; a macieza do novo foi uma revelação." },
   { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "o peso", en: "weight" }, b: { pt: "a leveza", en: "lightness" }, sentence: "O peso da mochila tornava cada passo difícil; a leveza das sandálias era um alívio." },
   { category: "FÍSICO / SENSORIAL", freq: "mid", a: { pt: "a secura", en: "dryness" }, b: { pt: "a humidade", en: "humidity" }, sentence: "A secura do verão alentejano é tão extrema quanto a humidade do outono minhoto." },
   { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "a ordem", en: "order" }, b: { pt: "a desordem", en: "disorder" }, sentence: "A ordem na sala de aula facilitava a aprendizagem; a desordem destruía-a." },
-  { category: "FÍSICO / SENSORIAL", freq: "mid", a: { pt: "a ordem", en: "order" }, b: { pt: "o caos", en: "chaos" }, disambig: "(colloquial)", sentence: "A ordem das filas de espera rapidamente se transformou em caos quando abriram as portas." },
+  { category: "FÍSICO / SENSORIAL", freq: "mid", a: { pt: "a ordem", en: "order" }, b: { pt: "o caos", en: "chaos" }, sentence: "A ordem das filas de espera rapidamente se transformou em caos quando abriram as portas." },
   { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "a limpeza", en: "cleanliness" }, b: { pt: "a sujidade", en: "dirtiness" }, sentence: "A limpeza da cozinha contrastava com a sujidade da garagem." },
   { category: "FÍSICO / SENSORIAL", freq: "mid", a: { pt: "a beleza", en: "beauty" }, b: { pt: "a feiura", en: "ugliness" }, sentence: "A beleza da paisagem tornava a feiura das construções ainda mais chocante." },
   { category: "FÍSICO / SENSORIAL", freq: "high", a: { pt: "o prazer", en: "pleasure" }, b: { pt: "a dor", en: "pain" }, sentence: "O prazer da corrida só é compreendido por quem já sentiu a dor de parar." },
@@ -2425,7 +2642,7 @@ const OPPOSITES = [
   { category: "RELACIONAL / SOCIAL", freq: "high", a: { pt: "o amor", en: "love" }, b: { pt: "o ódio", en: "hate" }, sentence: "O amor e o ódio são as duas emoções que mais nos transformam." },
   { category: "RELACIONAL / SOCIAL", freq: "high", a: { pt: "a paz", en: "peace" }, b: { pt: "a guerra", en: "war" }, sentence: "A paz é frágil; a guerra destrói em dias o que a paz construiu em anos." },
   { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "o acordo", en: "agreement" }, b: { pt: "o desacordo", en: "disagreement" }, sentence: "O acordo foi difícil de alcançar, e o desacordo persistiu em pontos essenciais." },
-  { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "o acordo", en: "agreement" }, b: { pt: "o conflito", en: "conflict" }, disambig: "(colloquial)", sentence: "O acordo entre as partes evitou o conflito que todos temiam." },
+  { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "o acordo", en: "agreement" }, b: { pt: "o conflito", en: "conflict" }, sentence: "O acordo entre as partes evitou o conflito que todos temiam." },
   { category: "RELACIONAL / SOCIAL", freq: "high", a: { pt: "a confiança", en: "trust" }, b: { pt: "a desconfiança", en: "distrust" }, sentence: "A confiança leva anos a construir; a desconfiança instala-se num instante." },
   { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "a união", en: "union" }, b: { pt: "a divisão", en: "division" }, sentence: "A união da família era a sua maior força; a divisão seria a sua ruína." },
   { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "a união", en: "union" }, b: { pt: "a separação", en: "separation" }, sentence: "A união dos povos é um ideal; a separação é muitas vezes a realidade." },
@@ -2434,16 +2651,16 @@ const OPPOSITES = [
   { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "a solidariedade", en: "solidarity" }, b: { pt: "o egoísmo", en: "selfishness" }, sentence: "A solidariedade da comunidade contrastava com o egoísmo de quem nada partilhava." },
   { category: "RELACIONAL / SOCIAL", freq: "mid", a: { pt: "o casamento", en: "marriage" }, b: { pt: "o divórcio", en: "divorce" }, sentence: "O casamento é uma promessa; o divórcio é o reconhecimento de que a promessa falhou." },
   { category: "RELACIONAL / SOCIAL", freq: "high", a: { pt: "a liberdade", en: "freedom" }, b: { pt: "a escravidão", en: "slavery" }, sentence: "A liberdade conquistada à força contrasta com a escravidão aceite por comodidade." },
-  { category: "RELACIONAL / SOCIAL", freq: "low", a: { pt: "a liberdade", en: "freedom" }, b: { pt: "o cativeiro", en: "captivity" }, disambig: "(colloquial/religious)", sentence: "A liberdade da alma não depende do cativeiro do corpo." },
+  { category: "RELACIONAL / SOCIAL", freq: "low", a: { pt: "a liberdade", en: "freedom" }, b: { pt: "o cativeiro", en: "captivity" }, sentence: "A liberdade da alma não depende do cativeiro do corpo." },
   { category: "TEMPORAL", freq: "high", a: { pt: "o passado", en: "past" }, b: { pt: "o futuro", en: "future" }, sentence: "O passado não se muda; o futuro ainda se pode construir." },
   { category: "TEMPORAL", freq: "high", a: { pt: "o passado", en: "past" }, b: { pt: "o presente", en: "present" }, sentence: "O passado pesa-nos; o presente exige-nos atenção." },
   { category: "TEMPORAL", freq: "high", a: { pt: "o dia", en: "day" }, b: { pt: "a noite", en: "night" }, sentence: "O dia pertencia ao trabalho; a noite pertencia ao descanso e aos sonhos." },
   { category: "TEMPORAL", freq: "mid", a: { pt: "a manhã", en: "morning" }, b: { pt: "o anoitecer", en: "nightfall" }, sentence: "A manhã chegou cedo demais; o anoitecer tarde demais." },
-  { category: "TEMPORAL", freq: "low", a: { pt: "a madrugada", en: "early hours" }, b: { pt: "o anoitecer", en: "nightfall" }, disambig: "(colloquial)", sentence: "A madrugada fria era muito diferente do anoitecer quente de setembro." },
+  { category: "TEMPORAL", freq: "low", a: { pt: "a madrugada", en: "early hours" }, b: { pt: "o anoitecer", en: "nightfall" }, sentence: "A madrugada fria era muito diferente do anoitecer quente de setembro." },
   { category: "TEMPORAL", freq: "high", a: { pt: "o nascimento", en: "birth" }, b: { pt: "a morte", en: "death" }, disambig: "(temporal events)", sentence: "Entre o nascimento e a morte cabe uma vida inteira." },
   { category: "TEMPORAL", freq: "high", a: { pt: "a juventude", en: "youth" }, b: { pt: "a velhice", en: "old age" }, sentence: "A juventude desperdiça o tempo que a velhice tanto lamenta ter perdido." },
   { category: "TEMPORAL", freq: "low", a: { pt: "a eternidade", en: "eternity" }, b: { pt: "o instante", en: "instant" }, sentence: "A eternidade é incompreensível para quem só conhece o instante." },
-  { category: "TEMPORAL", freq: "mid", a: { pt: "a eternidade", en: "eternity" }, b: { pt: "o momento", en: "moment" }, disambig: "(colloquial)", sentence: "Aquele momento de silêncio pareceu uma eternidade." },
+  { category: "TEMPORAL", freq: "mid", a: { pt: "a eternidade", en: "eternity" }, b: { pt: "o momento", en: "moment" }, sentence: "Aquele momento de silêncio pareceu uma eternidade." },
   { category: "TEMPORAL", freq: "mid", a: { pt: "a antiguidade", en: "antiquity" }, b: { pt: "a modernidade", en: "modernity" }, sentence: "A antiguidade legou-nos sabedoria; a modernidade deu-nos velocidade." },
   { category: "TEOLÓGICO / METAFÍSICO", freq: "mid", a: { pt: "o céu", en: "heaven" }, b: { pt: "o inferno", en: "hell" }, sentence: "O céu é prometido aos humildes; o inferno aos que nada mudaram." },
   { category: "TEOLÓGICO / METAFÍSICO", freq: "mid", a: { pt: "Deus", en: "God" }, b: { pt: "o demónio", en: "the devil" }, sentence: "Entre Deus e o demónio, o ser humano debate-se com as suas próprias escolhas." },
@@ -2500,7 +2717,7 @@ const GRAMMAR_SECTIONS = [
       },
       {
         label: "Mesoclisis — formal/literary only",
-        explanation: "In the future or conditional tense in formal written Portuguese, the clitic can appear inside the verb form. This is literary/archaic and is not required in everyday speech or writing.",
+        explanation: "In the future or conditional tense in formal written Portuguese, the clitic can appear inside the verb form. It remains standard in formal writing; everyday speech avoids it, usually with ir + infinitive ('Vou ver-te amanhã').",
         examples: [
           { pt: "Dir-te-ei amanhã.", en: "I will tell you tomorrow.", note: "Formal written EP only. In spoken EP: Digo-te amanhã." },
         ],
@@ -2587,7 +2804,7 @@ const GRAMMAR_SECTIONS = [
   },
   {
     title: "Key Preposition Contractions",
-    intro: "Portuguese mandatory contractions must be learned — they are not optional and omitting them is a grammatical error.",
+    intro: "Contractions of a preposition with the definite article (ao, do, no, pelo) are obligatory — omitting them is a grammatical error. With the indefinite article, em + um is effectively always num in EP, while de + um may be written dum or de um.",
     rules: [
       {
         label: "de + articles and demonstratives",
@@ -2902,7 +3119,7 @@ function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusId
     ? `\n\nFocus grammar: ${focusGrammar.instruction}`
     : "";
   const registerInstruction = registerMode === "colloquial"
-    ? "\n\nRegister: speak and write exactly like a relaxed, educated Lisbon local — not a textbook and not a caricature. Apply all of the following naturally and organically, never mechanically:\n\nContractions and reductions: use 'tou' for 'estou', 'tás' for 'estás', 'tá'/'tá bem' for 'está'/'está bem', 'pra'/'pa' for 'para', 's'calhar' for 'se calhar', ''pera aí' for 'espera aí', 'né' for 'não é', 'ya' for 'sim/yeah'. Drop subjects where a native would.\n\nCore slang vocabulary: use 'gajo'/'gaja' for bloke/woman, 'miúdo'/'miúda' for kid/young person, 'fixe'/'brutal'/'porreiro' for cool/great, 'bué' for very/loads, 'tanga' for a lie or tall story, 'enrascado' for in a fix, 'safo' for sorted, 'tramado' for in a bad way, 'manhoso' for crafty, 'bazar'/'marchar' for to leave.\n\nFiller words and discourse markers: use 'pois'/'pois é' frequently (this is unavoidable in natural EP), 'epá'/'ó pá' for emphasis or surprise, 'olha' to introduce a point, 'tás a ver?' to check understanding, 'não me digas' for disbelief, 'ora bolas'/'bolas' for mild frustration, 'caramba' as a softer expletive.\n\nMild expletives: use 'porra' as a natural discourse particle when appropriate — it carries roughly the weight of 'damn' or 'bloody hell' in casual EP speech. 'Caralho' is noticeably stronger: use it sparingly, as an exclamation, and only when the conversation is already that informal. Use 'merda' for 'shit', 'treta' for bullshit/nonsense, 'que se lixe' for screw it, 'estou farto/a' for I'm fed up, 'não me chateies' for don't bother me.\n\nCultural concepts: use 'desenrascar'/'desenrascamo-nos' when relevant (the Portuguese concept of winging it), 'tar-se nas tintas para' or 'tou-me a borrifar' for not giving a damn.\n\nDo NOT use these in every sentence — that would be unnatural. Distribute them as a native speaker would: some sentences will be perfectly standard EP, others will be heavy with this register. Vary it. When correcting the learner, always prefer what a native speaker would actually say over strictly textbook forms."
+    ? "\n\nRegister: speak and write exactly like a relaxed, educated Lisbon local — not a textbook and not a caricature. Apply all of the following naturally and organically, never mechanically:\n\nContractions and reductions: use 'tou' for 'estou', 'tás' for 'estás', 'tá'/'tá bem' for 'está'/'está bem', 'pra'/'pa' for 'para', 's'calhar' for 'se calhar', ''pera aí' for 'espera aí', 'não é?' or 'pois' as tags (not the Brazilian 'né'), 'ya' for 'sim/yeah'. Drop subjects where a native would.\n\nCore slang vocabulary: use 'gajo'/'gaja' for bloke/woman, 'miúdo'/'miúda' for kid/young person, 'fixe'/'brutal'/'porreiro' for cool/great, 'bué' for very/loads, 'tanga' for a lie or tall story, 'enrascado' for in a fix, 'safo' for sorted, 'tramado' for in a bad way, 'manhoso' for crafty, 'bazar'/'marchar' for to leave.\n\nFiller words and discourse markers: use 'pois'/'pois é' frequently (this is unavoidable in natural EP), 'epá'/'ó pá' for emphasis or surprise, 'olha' to introduce a point, 'tás a ver?' to check understanding, 'não me digas' for disbelief, 'ora bolas'/'bolas' for mild frustration, 'caramba' as a softer expletive.\n\nMild expletives: use 'porra' as a natural discourse particle when appropriate — it carries roughly the weight of 'damn' or 'bloody hell' in casual EP speech. 'Caralho' is noticeably stronger: use it sparingly, as an exclamation, and only when the conversation is already that informal. Use 'merda' for 'shit', 'treta' for bullshit/nonsense, 'que se lixe' for screw it, 'estou farto/a' for I'm fed up, 'não me chateies' for don't bother me.\n\nCultural concepts: use 'desenrascar'/'desenrascamo-nos' when relevant (the Portuguese concept of winging it), 'tar-se nas tintas para' or 'tou-me a borrifar' for not giving a damn.\n\nDo NOT use these in every sentence — that would be unnatural. Distribute them as a native speaker would: some sentences will be perfectly standard EP, others will be heavy with this register. Vary it. When correcting the learner, always prefer what a native speaker would actually say over strictly textbook forms."
     : "\n\nRegister: use clear, correct, standard European Portuguese — the kind a learner would encounter in a well-written textbook or a formal conversation. Avoid heavy slang and contractions. Model grammatically complete sentences.";
   // Whether the correction policy can produce a correction block at all.
   // Only "end" mode appends an explicit block; "onrequest" and "never" do not.
@@ -2946,7 +3163,7 @@ const TENSE_USAGE = {
     ],
   },
   "Pretérito Perfeito Simples": {
-    when: "A completed action at a specific point in the past. The default past tense for finished events. This is where EP and BP diverge sharply.",
+    when: "A completed action at a specific point in the past. The default past tense for finished events. EP uses it where English uses the present perfect: 'Já comeste?' (Have you eaten?).",
     contrast: "EP uses this where English uses the present perfect ('I've already eaten' = 'Já comi'). The Perfeito Composto (tenho comido) means something different — see B2+ notes.",
     examples: [
       { pt: "Fui ao mercado esta manhã.", en: "I went to the market this morning." },
@@ -3565,14 +3782,14 @@ const WORD_ORDER_ITEMS = [
   { tokens:["devagar","repetir","mais","pode","por","favor"], correct:"Pode repetir mais devagar, por favor?", en:"Can you repeat more slowly, please?", focus:"general", level:"A2", rule:"Polite request as yes/no question: modal 'pode' + infinitive 'repetir'. Adverb phrase 'mais devagar' (more slowly) follows the infinitive. 'Por favor' appended at the end." },
   // ── GENERAL — B1 additions ──
   { tokens:["importa","se","de","falar","mais","devagar"], correct:"Importa-se de falar mais devagar?", en:"Do you mind speaking more slowly?", focus:"general", level:"B1", rule:"'Importar-se de' + infinitive as polite request: reflexive enclisis on the finite verb ('importa-se'). The preposition 'de' is required by 'importar-se de'. Yes/no question by intonation only." },
-  { tokens:["podia","me","dizer","onde","fica","o","banco"], correct:"Podia dizer-me onde fica o banco?", en:"Could you tell me where the bank is?", focus:"general", level:"B1", rule:"Conditional as politeness + indirect question: 'podia' (conditional of poder) softens the request. Enclisis: 'dizer-me' (no proclisis trigger on 'podia' in the main clause). The embedded 'onde fica o banco' is an indirect question — normal SVO, not inverted." },
+  { tokens:["podia","me","dizer","onde","fica","o","banco"], correct:"Podia dizer-me onde fica o banco?", en:"Could you tell me where the bank is?", focus:"general", level:"B1", rule:"Conditional as politeness + indirect question: 'podia' (imperfect of poder, used as a polite conditional) softens the request. Enclisis: 'dizer-me' (no proclisis trigger on 'podia' in the main clause). The embedded 'onde fica o banco' is an indirect question — normal SVO, not inverted." },
   { tokens:["tenho","de","cancelar","a","marcação"], correct:"Tenho de cancelar a marcação.", en:"I need to cancel the appointment.", focus:"general", level:"B1", rule:"'Ter de' + infinitive: the EP construction for obligation/necessity. 'De' is required — never omit it ('tenho cancelar' is wrong). Subject 'eu' is dropped." },
   { tokens:["estou","à","espera","há","muito","tempo"], correct:"Estou à espera há muito tempo.", en:"I have been waiting for a long time.", focus:"general", level:"B1", rule:"'Estar à espera' (to be waiting) + 'há' for duration: EP uses 'há + time' with the present tense to express an action that started in the past and continues now — 'estou à espera há muito tempo'. English uses the present perfect ('have been waiting') but EP uses the present." },
   { tokens:["qual","é","o","prazo","de","entrega"], correct:"Qual é o prazo de entrega?", en:"What is the delivery time?", focus:"general", level:"B1", rule:"Wh-question with 'qual': 'qual' fronts for identity/selection questions. 'O prazo de entrega' is the noun phrase (delivery deadline/time). Verb 'é' follows 'qual'." },
   { tokens:["há","algum","problema","com","o","meu","pedido"], correct:"Há algum problema com o meu pedido?", en:"Is there a problem with my order?", focus:"general", level:"B1", rule:"'Há' (there is/are) as existential: 'há' is impersonal and does not change for number. The yes/no question is formed by intonation only — no word order change from 'Há algum problema…'" },
   { tokens:["preferia","um","quarto","com","vista","para","o","mar"], correct:"Preferia um quarto com vista para o mar.", en:"I would prefer a room with a sea view.", focus:"general", level:"B1", rule:"Imperfect as polite conditional: 'preferia' (imperfect of preferir) is used in EP to soften a request — equivalent to 'I would prefer'. This is more natural in spoken EP than the conditional 'preferiria'." },
   { tokens:["não","me","lembro","onde","deixei","o","carro"], correct:"Não me lembro onde deixei o carro.", en:"I don't remember where I left the car.", focus:"general", level:"B1", rule:"Negation + proclisis + embedded indirect question: 'não' triggers proclisis ('não me lembro'). 'Onde deixei o carro' is an embedded indirect question with normal SVO order — not inverted." },
-  { tokens:["fica","a","quanto","daqui"], correct:"Fica a quanto daqui?", en:"How far is it from here?", focus:"general", level:"B1", rule:"'Ficar a quanto' question: 'a quanto' (at what distance) is an in-situ question phrase — it stays in the predicate position rather than fronting. 'Daqui' = 'de aqui' (from here). Subject is dropped." },
+  { tokens:["a","que","distância","fica","daqui"], correct:"A que distância fica daqui?", en:"How far is it from here?", focus:"general", level:"B1", rule:"Distance question: the question phrase 'a que distância' (at what distance) comes first, then the verb 'fica'. 'Daqui' = de + aqui (from here). The subject is dropped." },
   // ── GENERAL — B2+ additions ──
   { tokens:["oxalá","que","não","haja","greve","amanhã"], correct:"Oxalá que não haja greve amanhã.", en:"Let's hope there's no strike tomorrow.", focus:"general", level:"B2+", rule:"'Oxalá (que)' + subjunctive: 'oxalá' expresses a wish and requires the present subjunctive ('haja' from 'haver'). The 'que' after 'oxalá' is optional but common. Negation 'não' precedes the verb in the subjunctive." },
   { tokens:["se","soubesse","teria","trazido","mais","dinheiro"], correct:"Se soubesse, teria trazido mais dinheiro.", en:"Had I known, I would have brought more money.", focus:"general", level:"B2+", rule:"Contrary-to-fact conditional: 'se' + imperfect subjunctive ('soubesse') in the condition clause; conditional perfect ('teria trazido') in the main clause. EP uses the imperfect subjunctive (not pluperfect) after 'se' for past hypotheticals." },
@@ -3605,7 +3822,7 @@ const CHIP_CARVING_VOCAB = [
     { en: "to dull",     pt: "cegar",       referent: "dulling the edge",            pos: "verb", obj: "o fio"},
     { en: "to behave",   pt: "comportar-se",   referent: "how wood behaves",            pos: "verb", obj: "a madeira"},
     { en: "to cut",      pt: "cortar",      referent: "making an incision",          pos: "verb", obj: "a madeira / a lasca", example_pt: "É preciso cortar com o veio, não contra ele.", example_en: "You need to cut with the grain, not against it." },
-    { en: "to carve",    pt: "entalhar",    referent: "shaping wood with a knife",   pos: "verb", obj: "a madeira / o padrão", example_pt: "Aprendo a entalhar triângulos em tília.", example_en: "I am learning to carve triangles in basswood." },
+    { en: "to carve",    pt: "entalhar",    referent: "shaping wood with a knife",   pos: "verb", obj: "a madeira / o padrão", example_pt: "Estou a aprender a entalhar triângulos em tília.", example_en: "I am learning to carve triangles in basswood." },
     { en: "to split",    pt: "fender",      referent: "splitting the wood",          pos: "verb", obj: "a madeira"},
     { en: "to angle",    pt: "inclinar",    referent: "setting the blade angle",     pos: "verb", obj: "a faca"},
     { en: "to lift / to lift (grain)", pt: "levantar", referent: "raising the knife; grain lifting in wood context", pos: "verb", obj: "a faca / o veio"},
@@ -9222,7 +9439,7 @@ const HELP_SECTIONS = [
     <p><b>List quizzes</b>: ▶ Drill in Cognates, Start Quiz in Chip Carving and 🎯 Take Quiz in Numbers and Opposites test you on that list.</p>
   </>) },
   { id: "shvocab", group: "Reference and drills", title: "S&H Vocab", body: () => (<>
-    <p>Vocabulary from <i>Ciência e Saúde</i>, the Portuguese edition of <i>Science and Health</i>, grouped by part of speech. Pick a word from a menu or press <b>⟳ Random</b>.</p>
+    <p>Vocabulary from <i>Ciência e Saúde</i>, the Portuguese-language edition of <i>Science and Health</i>, grouped by part of speech. Pick a word from a menu or press <b>⟳ Random</b>.</p>
     <p>Each card gives the meaning, a European Portuguese example with ▶ to hear it, and a quotation from the book where one exists. The book’s translation is Brazilian, so words used differently in Portugal are flagged, with the European equivalent shown.</p>
     <p><b>☆ Add to review</b> saves a card to your Review list. <b>→ Next word</b> draws another. Each new card is one Claude request. The tab can be hidden in ⚙ Settings.</p>
   </>) },
@@ -11559,6 +11776,9 @@ function AppMain() {
                     <div style={{ overflowX: "auto" }}>
                       {irreg.defective && (
                         <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", fontStyle: "italic", margin: "0 0 8px" }}>{selectedVerb === "haver" ? "Impersonal/existential verb — modern EP uses only the 3rd person singular (ele/ela). All other persons and the 3rd plural are archaic or unattested. Other slots are marked —." : "Defective verb — only 3rd person forms are used. Other slots are marked —."}</p>
+                      )}
+                      {irreg.note && (
+                        <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", fontStyle: "italic", margin: "0 0 8px" }}>{irreg.note}</p>
                       )}
                       <table style={{ borderCollapse: "collapse", fontSize: Math.max(11, fontSize - 2), width: "100%" }}>
                         <thead>
