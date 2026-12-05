@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.0 -->
+  <!-- version: 3.5.1 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +97,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -2926,10 +2926,16 @@ const ANTHROPIC_API_VERSION = "2023-06-01";
 // Model strings — update here when upgrading models. One change covers all call sites.
 // CHAT_MODEL: main conversation partner (higher capability, higher cost).
 // TOOLS_MODEL: conjugator, vocab card, prefetch (lower cost; structured JSON output only).
-const CHAT_MODEL  = "claude-sonnet-4-6";
-const TOOLS_MODEL = "claude-haiku-4-5-20251001";
-// Context window for CHAT_MODEL. Update if model changes. claude-sonnet-4-6 = 200k tokens.
-const CHAT_MODEL_CTX = 200000;
+const CHAT_MODEL  = "claude-sonnet-5-5";
+const TOOLS_MODEL = "claude-haiku-5-5";
+// Context window for CHAT_MODEL. Update if model changes. claude-sonnet-5-5 = 1M tokens.
+const CHAT_MODEL_CTX = 1000000;
+// v3.5.1: request settings for the 5.5 models (both think by default, and thinking is billed as output).
+// Chat: adaptive thinking at low effort, which skips thinking on simple turns.
+// Tools: thinking off at low effort; they return short JSON and need no reasoning pass.
+// Haiku 5.5 counts the same text as about 30% more tokens, so tool max_tokens were raised to match.
+const CHAT_OPTS  = { output_config: { effort: "low" } };
+const TOOLS_OPTS = { thinking: { type: "disabled" }, output_config: { effort: "low" } };
 
 function ls(key, fallback) { try { const v = localStorage.getItem(key); return v !== null ? JSON.parse(v) : fallback; } catch { return fallback; } }
 // lsSet error callback: populated by App component on mount so the storage-full
@@ -4385,7 +4391,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
             ...(apiKey ? { "x-api-key": apiKey } : {}),
           },
           body: JSON.stringify({
-            model: TOOLS_MODEL, max_tokens: 3500,
+            model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS,
             messages: [{ role: "user", content: buildConjugationPrompt(quizVerb) }],
           }),
         });
@@ -4506,7 +4512,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
           ...(apiKey ? { "x-api-key": apiKey } : {}),
         },
         body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 3500,
+          model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS,
           messages: [{ role: "user", content: buildConjugationPrompt(verb) }],
         }),
       });
@@ -7815,7 +7821,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
           ...(apiKey ? { "x-api-key": apiKey } : {}),
         },
         body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 3000,
+          model: TOOLS_MODEL, max_tokens: 4000, ...TOOLS_OPTS,
           messages: [{ role: "user", content: buildDrillPrompt(hardcodedPt, hardcodedEn) }],
         }),
       });
@@ -8934,16 +8940,75 @@ function ListeningPanel({ fontSize, openId, refreshKey, azureReady, onHelp }) {
   );
 }
 
-// ── Help: How-to sections (v3.5.0) ──────────────────────────────────────
-// Every How-to explanation in the app lives here. Add a section by adding an entry:
-// id (stable, used to open Help at that section), title, and body(fontSize) returning JSX.
+// ── Help: How-to sections (v3.5.0, reorganised v3.5.1) ──────────────────
+// Every How-to explanation in the app lives here, grouped in the order a new user needs them.
+// Add a section by adding an entry: id (stable, used to open Help at that section), group
+// (one of HELP_GROUPS), title, and body(fontSize) returning JSX. Keep each body short.
+const HELP_GROUPS = ["Getting started", "Conversation", "Listening practice", "Reference and drills", "Settings and your data"];
 const HELP_SECTIONS = [
-  { id: "record", title: "Record a story for listening practice", body: () => (<>
+  // ── Getting started
+  { id: "setup", group: "Getting started", title: "First-time setup", body: () => (<>
+    <p>Open <b>⚙ Settings</b>, paste your <b>Anthropic API key</b> and press Save. The key powers the conversation partner, the Conjugator, S&H Vocab cards and AI grading in drills. Without it the chat is off, but the Lists and most drills still work.</p>
+    <p>For natural European Portuguese voices, also paste an <b>Azure TTS key</b>, press Save, and type the key’s <b>region</b> (eastus) in the field that appears. This adds the voices Raquel, Fernanda and Duarte and makes Listening recordings possible. Without Azure, the app uses whatever voices your device has.</p>
+    <p>Then choose your <b>level</b> (A1, A2, B1 or B2+) at the top of the screen and start typing. Keys stay in this browser and are sent only to Anthropic and Azure. “Getting your API keys” explains where to obtain them.</p>
+  </>) },
+  { id: "keys", group: "Getting started", title: "Getting your API keys: what they do, where to get them, what they cost", body: () => (<>
+    <p>The app uses two services. Each needs a key from its provider. Both are pay-for-what-you-use; neither is a monthly subscription to this app.</p>
+    <p><b>1. Anthropic Claude API (recommended; needed for the AI features).</b> Purpose: the conversation partner, Conjugator, S&H Vocab cards and AI grading. Where: sign up at <b>platform.claude.com</b> (formerly console.anthropic.com), add a payment card under Billing and buy prepaid credit (the smallest top-up is about $5), then open <b>API keys</b>, press Create key and copy it into ⚙ Settings. Cost: charged per token from your credit, with no monthly fee. A Claude Pro or Max subscription is separate and does not pay for API use. There is no standing free tier; occasional trial credit for new accounts is not guaranteed. As a guide, a practice chat costs a few cents, and translating a three-minute story about two or three cents. You can set auto top-up or a spending limit in the console.</p>
+    <p><b>2. Microsoft Azure AI Speech (optional; recommended for natural voices).</b> Purpose: the European Portuguese voices Raquel, Fernanda and Duarte, read-aloud through them, and 🎧 recordings. Where: create a free Microsoft Azure account at <b>azure.microsoft.com/free</b> (a card is asked for to verify identity), sign in to <b>portal.azure.com</b>, choose Create a resource, search for <b>Speech</b>, choose the region <b>East US</b> (all three voices are confirmed there; some other regions lack them) and the pricing tier <b>Free F0</b>, then Create. When it is ready, open <b>Keys and Endpoint</b>: copy <b>Key 1</b> into ⚙ Settings and type the <b>Location/Region</b> shown there (eastus) into the region field.</p>
+    <p>Azure cost: the Free F0 tier includes 500,000 characters of neural speech a month, enough for well over a hundred three-minute recordings plus everyday read-aloud. It allows about 20 requests a minute, so wait a moment if you see “too many requests”. When the month’s allowance runs out, speech stops until the next month; nothing is charged on F0. For more, change the resource to the paid <b>Standard S0</b> tier, billed per million characters.</p>
+    <p><b>Free without any key</b>: your device’s own voices, the 🎤 speech input built into your browser, all the Lists, and replaying saved recordings. Prices and free allowances are set by Anthropic and Microsoft and can change; check their pricing pages before relying on the figures here.</p>
+  </>) },
+  { id: "layout", group: "Getting started", title: "Finding your way around", body: () => (<>
+    <p><b>Top bar</b>: level buttons, <b>A− A+</b> to resize text for this session, <b>↺ Clear</b> to start a new chat, <b>▲ Collapse</b> to hide the top of the screen (tap the thin bar to bring it back), and the token meter (see “Long chats and token cost”).</p>
+    <p><b>Focus bar</b>: Focus Verb, Focus Idiom, Focus Grammar and 🎭 Role Play. These shape what the conversation partner practises with you.</p>
+    <p><b>Tabs</b>: ☰ Lists, Conjugator, S&H Vocab, 🎧 Listening and ⚙ Settings each open over the chat. Press the same tab again to return to the chat. <b>? Help</b> opens this guide and <b>ℹ About</b> shows the version.</p>
+    <p>On a phone the companion photo is hidden; press <b>👤</b> to show it.</p>
+  </>) },
+
+  // ── Conversation
+  { id: "chat", group: "Conversation", title: "Chatting with the conversation partner", body: () => (<>
+    <p>Type in the message box and press <b>Enter</b> to send; <b>Shift+Enter</b> starts a new line. The box takes up to 6,000 characters, so you can paste a whole story with its paragraphs. You can write in Portuguese or English, ask questions about grammar, or ask for a translation.</p>
+    <p>Each reply is in European Portuguese at your level. If English translation is on, it appears under the reply. If you made a mistake and corrections are set to “Correct at end”, a correction in English closes the reply.</p>
+    <p>Under each reply, <b>🔊</b> reads it aloud and <b>🎧</b> records it for Listening practice. If a message fails, press its retry button to send it again.</p>
+    <p><b>↺ Clear</b> (or Clear chat) erases the conversation and starts fresh. It keeps your settings, lists and recordings.</p>
+  </>) },
+  { id: "style", group: "Conversation", title: "Level, register, corrections and topics", body: () => (<>
+    <p><b>Level</b> sets how hard the replies are: A1 uses short present-tense sentences; A2 adds the simple past; B1 uses natural sentences and varied tenses; B2+ answers entirely in colloquial Portuguese with no English unless you ask.</p>
+    <p><b>Register</b> (⚙ Settings): Standard is clear, textbook Portuguese. Colloquial sounds like a relaxed, educated Lisbon local, with everyday contractions such as “tou” and “pra”.</p>
+    <p><b>Error correction</b> (⚙ Settings): Correct at end, Only if asked, or Never correct. <b>English translation</b> shows or hides the translation under each reply.</p>
+    <p><b>Topics</b> (⚙ Settings): tap the subjects you want the conversation to lean towards, or add your own with + Add. Choosing Chip Carving also gives the partner a list of the correct European Portuguese carving terms.</p>
+  </>) },
+  { id: "focus", group: "Conversation", title: "Focus verb, idiom and grammar", body: () => (<>
+    <p><b>Focus Verb</b> picks a verb that the partner works into the conversation two or three times. A new random verb is chosen each time the app opens; open the list and search to choose your own. Irregular verbs are marked “irr”.</p>
+    <p><b>Focus Idiom</b> asks the partner to use one idiom naturally during the chat and to praise you when you use it. Choosing one shows a card explaining it. ✕ clears it.</p>
+    <p><b>Focus Grammar</b> steers the conversation towards one topic, such as ser vs. estar or por vs. para, and shows a short explanation card. ✕ clears it.</p>
+  </>) },
+  { id: "roleplay", group: "Conversation", title: "Role play", body: () => (<>
+    <p>Press <b>🎭 Role Play</b> and describe a scene in English or Portuguese, for example “pharmacist helping a customer” or “empregado de balcão num café da Baixa”.</p>
+    <p>Press <b>Prepare prompt</b>, check or edit the opening instruction that appears, then send it. The partner takes the role and starts the scene straight away. Press ↺ Clear when the scene is over.</p>
+    <p>If the Roleplay setting is on, useful phrases and idioms from the Lists that fit the scene are passed to the partner, and the line under the button says how many. Those items are marked <b>ctx</b> in the Phrases and Idioms lists.</p>
+  </>) },
+  { id: "voice", group: "Conversation", title: "Voice: speaking, listening and the companion", body: () => (<>
+    <p><b>🎤</b> lets you speak instead of type; press it again (⏹) to stop. The menu beside it sets the language it listens for (PT-PT, PT-BR, EN-US, EN-GB). Speech input depends on your browser and works best in Chrome, Edge and Safari.</p>
+    <p><b>🔊 ON / 🔇 OFF</b> turns automatic reading of each new reply on or off. Its starting state is set in ⚙ Settings under Speaker default. While audio plays, a stop button appears.</p>
+    <p><b>− 100% +</b> sets the reading speed, from 25% to 200%. The voice menu chooses who speaks: the Azure voices (Raquel, Fernanda, Duarte) if you added an Azure key, otherwise your device’s Portuguese and English voices. “⚠ No PT voice” means your device has no Portuguese voice installed.</p>
+    <p>The <b>companion</b> photo moves its lips while a reply is read. It shows a woman, or a man when the Duarte voice is selected. Hide it with its ✕, or turn it off at start-up in ⚙ Settings.</p>
+  </>) },
+  { id: "tokens", group: "Conversation", title: "Long chats and token cost", body: () => (<>
+    <p>Each message sends the whole conversation back to Claude, so every reply costs a little more than the last. Repeated parts are charged at a reduced rate while you keep chatting, but that discount lapses after about five minutes of inactivity.</p>
+    <p>The meter in the top bar (for example “8.4k tok · 6msg”) shows how many tokens the last reply re-read and how many messages the chat holds. Its bar fills towards 10,000 tokens: green, then amber from 5,000, then red.</p>
+    <p>At about 10,000 tokens a reminder appears above the message box. The best moment to press <b>Clear chat</b> (or ↺ Clear) is when you change topic. “Not now” hides the reminder until the conversation doubles in size.</p>
+    <p>Recordings themselves use no Claude tokens: only the translation does. Each 🎧 recording is one Azure request, and replays use none.</p>
+  </>) },
+
+  // ── Listening practice
+  { id: "record", group: "Listening practice", title: "Record a story for listening practice", body: () => (<>
     <p>Write or choose an English text (a three-minute story is about 2,500 characters), set the level (A1–B2+) at the top, and paste the whole text into the chat with a request such as “Translate this into natural spoken European Portuguese at my level.” The box takes up to 6,000 characters and keeps your paragraphs. Shift+Enter starts a new line; Enter sends.</p>
     <p>Under the reply, press <b>🎧</b>. The Portuguese part of the reply (not the English translation or any correction) is recorded once with the Azure voice and opens in the <b>🎧 Listening</b> tab. Pressing 🎧 again on the same reply opens the saved recording instead of recording it again.</p>
     <p>Recording needs an Azure key and region in ⚙ Settings; the device voice cannot be recorded. The voice used is the one selected when you press 🎧. 🔊 still reads a reply aloud without saving anything.</p>
   </>) },
-  { id: "player", title: "Practise with the player: speed, loops and shadowing", body: () => (<>
+  { id: "player", group: "Listening practice", title: "Practise with the player: speed, loops and shadowing", body: () => (<>
     <p><b>▶ / ⏸</b> play and pause. <b>⏮ ⏭</b> move one sentence back or forward; <b>↻ Sentence</b> replays the current one. Click any sentence in the text to play from there; the sentence being spoken is highlighted.</p>
     <p><b>Speed</b> runs from 0.5× to 1.5× without changing the pitch, and is remembered. Slowing down costs nothing: the same recording is played more slowly, not recorded again.</p>
     <p><b>Loop</b>: Whole recording, This sentence, or A to B (any stretch), which can be a single phrase or a few words.</p>
@@ -8951,28 +9016,69 @@ const HELP_SECTIONS = [
     <p><b>Repeat pause</b> stops after each sentence for as long as the sentence lasts (1×) or half again (1.5×), so you can say it back. For shadowing (speaking along with the voice), leave it off, choose a comfortable speed, and loop a few sentences until you can match the rhythm, then widen the loop.</p>
     <p><b>⬇ Download MP3</b> saves a copy for other players or your phone.</p>
   </>) },
-  { id: "library", title: "How recordings are kept and cleaned up", body: () => (<>
+  { id: "library", group: "Listening practice", title: "How recordings are kept and cleaned up", body: () => (<>
     <p>Recordings are stored in this browser on this device, so replays need no internet and cost nothing. They are not synced: recordings made on the computer do not appear on the phone.</p>
     <p>Unkept recordings (☆) are removed automatically after {PE_AUDIO_RECENT_DAYS} days without being played, or when there are more than {PE_AUDIO_RECENT_MAX}, oldest first. Press <b>☆ Keep</b> to make one <b>★ Kept</b>: it is never removed automatically, only when you press Delete and confirm. Press ★ Kept again to hand it back to automatic clean-up.</p>
     <p>A three-minute recording is about 2 MB. Clearing the browser’s site data deletes all recordings, and Safari on iPhone may clear data for sites not visited for several weeks, so download anything you cannot afford to lose.</p>
   </>) },
-  { id: "tokens", title: "Long chats and token cost", body: () => (<>
-    <p>Each message sends the whole conversation back to Claude, so every reply costs a little more than the last. Repeated parts are charged at a reduced rate while you keep chatting, but that discount lapses after about five minutes of inactivity.</p>
-    <p>When a reply re-reads about 10,000 tokens or more, a reminder appears above the message box. The best moment to press <b>Clear chat</b> (or ↺ Clear) is when you change topic. Clearing does not touch saved recordings, your settings or your lists. “Not now” hides the reminder until the conversation doubles in size.</p>
-    <p>Recordings themselves use no Claude tokens: only the translation does. Each 🎧 recording is one Azure request, and replays use none.</p>
+
+  // ── Reference and drills
+  { id: "conjugator", group: "Reference and drills", title: "Conjugator, Verb List and Verb Quiz", body: () => (<>
+    <p><b>Conjugator</b>: type any verb and press ⟳ Look up, or press 🎲 Random verb. The tenses are grouped by level, each with a note on when European Portuguese uses it, the spoken shortcuts locals prefer, and any form that differs in Brazil. <b>Practice in chat</b> asks the partner for five example sentences with translations.</p>
+    <p>Each lookup is one Claude request; the last 100 verbs are cached on this device, so looking one up again is instant and free. Settings can clear the cache.</p>
+    <p><b>Verb List</b> (in ☰ Lists): common verbs grouped as irregular, semi-irregular and regular. Click a verb for details, or <b>⇢</b> to open it in the Conjugator.</p>
+    <p><b>Verb Quiz</b> (in ☰ Lists): choose a verb, or a random or random irregular one, and press Start Quiz. The tenses tested follow your level. Answers must be exact, accents included; a wrong answer shows the correct form and lets you retry without accents for partial credit.</p>
+  </>) },
+  { id: "lists", group: "Reference and drills", title: "The Lists tab: what each list holds", body: () => (<>
+    <p>Choose a list from the row of names. In most lists, <b>🔍</b> searches the list, <b>Expand all / Collapse all</b> open or close every section, and <b>▶</b> or 🔊 beside an item reads it aloud in European Portuguese.</p>
+    <p><b>Cognates</b>: English endings that convert to Portuguese (-tion → -ção), plus false friends. <b>Chip Carving</b>: carving vocabulary by category. <b>Grammar</b>: short guides to the topics learners find hardest. <b>Idioms</b>: idioms with literal and real meanings, filterable by how common and how rude they are. <b>Phrases</b>: everyday phrases by situation. <b>Slang</b>: street language for recognising, not necessarily using; items marked context can offend.</p>
+    <p><b>Media</b>: Portuguese TV, radio, podcasts, books and channels for real listening. <b>Numbers</b>: numbers, days, months, dates and time. <b>Onomatopoeia</b>: sounds as the Portuguese spell them. <b>Opposites</b>: word pairs by theme. <b>Pronunciation</b>: how letters and sounds are said, by letter or by IPA symbol.</p>
+    <p>The drill lists (Cloze, Dictation, Min. Pairs, Verb Quiz, Word Order) are explained in “Drills and quizzes”. Hide lists you don’t use in ⚙ Settings under List tabs.</p>
+  </>) },
+  { id: "drills", group: "Reference and drills", title: "Drills and quizzes", body: () => (<>
+    <p><b>Cloze</b>: a Portuguese sentence with one word missing; type it from memory. Choose whether sentences come from Phrases or Opposites. With an Anthropic key, near misses are graded by AI.</p>
+    <p><b>Dictation</b>: a phrase is spoken; type what you hear. It is marked first for exact spelling, then for accents. This trains listening and spelling together.</p>
+    <p><b>Min. Pairs</b>: pairs of words that differ by one sound (é and e, for example). Press ▶ Ouvir to hear each, ▼ IPA to see the sounds, and 🎯 Take Quiz to test whether you can tell them apart. Filter by the kind of contrast.</p>
+    <p><b>Word Order</b>: click the words in the right order to build the sentence, then check it. Filter by clitic pronouns, progressive forms or questions.</p>
+    <p><b>List quizzes</b>: ▶ Drill in Cognates, Start Quiz in Chip Carving and 🎯 Take Quiz in Numbers and Opposites test you on that list.</p>
+  </>) },
+  { id: "shvocab", group: "Reference and drills", title: "S&H Vocab", body: () => (<>
+    <p>Vocabulary from <i>Ciência e Saúde</i>, the Portuguese edition of <i>Science and Health</i>, grouped by part of speech. Pick a word from a menu or press <b>⟳ Random</b>.</p>
+    <p>Each card gives the meaning, a European Portuguese example with ▶ to hear it, and a quotation from the book where one exists. The book’s translation is Brazilian, so words used differently in Portugal are flagged, with the European equivalent shown.</p>
+    <p><b>☆ Add to review</b> saves a card to your Review list. <b>→ Next word</b> draws another. Each new card is one Claude request. The tab can be hidden in ⚙ Settings.</p>
+  </>) },
+
+  // ── Settings and your data
+  { id: "settings", group: "Settings and your data", title: "Settings explained", body: () => (<>
+    <p><b>Keys</b>: Anthropic for the AI features; Azure (with its region) for the natural voices and recordings. <b>Remove</b> deletes a key from this browser.</p>
+    <p><b>Default font size</b> and <b>Display theme</b> (Light, Dark or follow the System) set how the app looks; A− A+ in the top bar adjusts text for the current session only.</p>
+    <p><b>Language level, Error correction, Conversation register, English translation, Topics</b>: see “Level, register, corrections and topics”. <b>Speaker default</b>: whether replies are read aloud automatically when the app opens.</p>
+    <p><b>S&H Vocab panel</b> and <b>Companion photo</b> show or hide those features. <b>Gender colour-coding</b> tints nouns by gender in Cognates and Chip Carving. <b>Common words first</b> moves frequent items to the top of Cognates, Phrases and Opposites. <b>Roleplay</b> passes matching phrases and idioms to the partner during role play.</p>
+    <p><b>List tabs</b> hides lists you don’t use (at least one stays). <b>Conjugation cache</b> shows how many verbs are stored and lets you clear them.</p>
+  </>) },
+  { id: "data", group: "Settings and your data", title: "Where your data is kept and what costs money", body: () => (<>
+    <p>Everything stays in this browser on this device: keys, settings, review lists, cached conjugations and recordings. Nothing syncs between devices, and clearing the browser’s data for this site removes it all.</p>
+    <p><b>Uses Claude tokens</b> (your Anthropic account): chat replies, Conjugator lookups not already cached, S&H Vocab cards, AI grading in Cloze and Verb Quiz conjugations. <b>Uses Azure</b> (your Azure account): reading aloud with an Azure voice and each 🎧 recording. <b>Free</b>: the Lists, device voices, replaying recordings and anything already cached.</p>
+    <p>The partner can make mistakes. Treat its Portuguese as practice material, and check anything important.</p>
   </>) },
 ];
 
 function HelpContent({ fontSize, openId }) {
   const body = { fontSize: Math.max(13, fontSize - 1), color: "var(--color-text-secondary)", lineHeight: 1.6 };
+  const groupHead = { fontSize: Math.max(11, fontSize - 3), fontWeight: 700, color: "var(--color-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.07em", margin: "8px 0 0" };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {HELP_SECTIONS.map(s => (
-        <details key={s.id} open={openId ? s.id === openId : undefined}
-          style={{ border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", padding: "8px 12px", background: "var(--color-background-secondary)" }}>
-          <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: Math.max(14, fontSize), color: "var(--color-text-primary)" }}>{s.title}</summary>
-          <div style={{ ...body, marginTop: 6, display: "flex", flexDirection: "column", gap: 8 }}>{s.body(fontSize)}</div>
-        </details>
+      {HELP_GROUPS.map(g => (
+        <React.Fragment key={g}>
+          <p style={groupHead}>{g}</p>
+          {HELP_SECTIONS.filter(s => s.group === g).map(s => (
+            <details key={s.id} open={openId ? s.id === openId : undefined}
+              style={{ border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", padding: "8px 12px", background: "var(--color-background-secondary)" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: Math.max(14, fontSize), color: "var(--color-text-primary)" }}>{s.title}</summary>
+              <div style={{ ...body, marginTop: 6, display: "flex", flexDirection: "column", gap: 8 }}>{s.body(fontSize)}</div>
+            </details>
+          ))}
+        </React.Fragment>
       ))}
     </div>
   );
@@ -9763,7 +9869,7 @@ function App() {
         },
         signal: chatController.signal,
         body: JSON.stringify({
-          model: CHAT_MODEL, max_tokens: 4000,
+          model: CHAT_MODEL, max_tokens: 8000, ...CHAT_OPTS, // room for brief thinking plus a long translation
           stream: true, // show the reply as it is written instead of after it is finished
           cache_control: { type: "ephemeral" }, // cache system prompt + history between turns (cheaper, faster)
           system: systemPrompt,
@@ -9787,7 +9893,7 @@ function App() {
       // everything that reacts to a new message (speech, corrections) behaves as before.
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
-      let buf = "", replyText = "", streamError = null, usage = null;
+      let buf = "", replyText = "", streamError = null, usage = null, stopReason = null;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -9806,14 +9912,19 @@ function App() {
             const u = ev.message.usage;
             // Cached tokens are reported separately; count them so the context meter stays accurate.
             usage = { input_tokens: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), output_tokens: u.output_tokens ?? 0 };
-          } else if (ev.type === "message_delta" && ev.usage && usage) {
-            usage.output_tokens = ev.usage.output_tokens ?? usage.output_tokens;
+          } else if (ev.type === "message_delta") {
+            if (ev.delta?.stop_reason) stopReason = ev.delta.stop_reason;
+            if (ev.usage && usage) usage.output_tokens = ev.usage.output_tokens ?? usage.output_tokens;
           } else if (ev.type === "error") {
             streamError = ev.error?.message || "stream error";
           }
         }
       }
-      if (streamError && !replyText) {
+      if (stopReason === "refusal") {
+        // v3.5.1: the 5.5 models can decline a request (HTTP 200, stop_reason "refusal"); say so plainly.
+        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: "*(Claude declined to answer this request. Try rephrasing it.)*", _retryable: true, _retryText: text }]);
+        if (usage) setLastUsage(usage);
+      } else if (streamError && !replyText) {
         setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `*(API error: ${streamError})*`, _retryable: true, _retryText: text }]);
       } else {
         const reply = replyText || "Desculpa, não percebi. Podes repetir?";
@@ -9852,7 +9963,7 @@ function App() {
         method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
         signal: vocabController.signal,
         body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 600,
+          model: TOOLS_MODEL, max_tokens: 800, ...TOOLS_OPTS,
           messages: [{ role: "user", content: buildVocabPrompt(word, pos, level, bookQuote) }],
         }),
       });
@@ -9880,7 +9991,7 @@ function App() {
       const resp = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
         body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 600,
+          model: TOOLS_MODEL, max_tokens: 800, ...TOOLS_OPTS,
           messages: [{ role: "user", content: buildVocabPrompt(word, pos, level, bookQuote) }],
         }),
         signal,
@@ -10024,7 +10135,7 @@ function App() {
         method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
         signal: conjAbortRef.current.signal,
         body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 3500,
+          model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS,
           messages: [{ role: "user", content: buildConjugationPrompt(v) }],
         }),
       });
@@ -10070,7 +10181,7 @@ function App() {
       const resp = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
         signal: conjAbortRef.current.signal,
-        body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: 3500, messages: [{ role: "user", content: buildConjugationPrompt(v) }] }),
+        body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS, messages: [{ role: "user", content: buildConjugationPrompt(v) }] }),
       });
       if (!resp.ok) { setConjError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} — try again.`); setConjLoading(false); return; }
       const data = await resp.json();
@@ -10310,15 +10421,18 @@ function App() {
             <button title="Show companion" aria-label="Show companion panel" style={{ ...toolBtn(false, fontSize), marginLeft: 4, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => setCompanionOpen(true)}>👤</button>
           )}
           {lastUsage && (() => {
+            // v3.5.1: show the tokens the last reply re-read (what drives cost), not the share of the 1M window.
+            // The bar fills toward the 10k long-chat reminder: amber from 5k, red at 10k.
             const used = lastUsage.input_tokens;
-            const pct  = Math.min(100, (used / CHAT_MODEL_CTX) * 100);
-            const color = pct >= 80 ? "var(--color-text-danger)" : pct >= 50 ? "var(--color-accent-amber)" : "var(--color-accent-green-mid)";
+            const pct  = Math.min(100, (used / 10000) * 100);
+            const color = pct >= 100 ? "var(--color-text-danger)" : pct >= 50 ? "var(--color-accent-amber)" : "var(--color-accent-green-mid)";
+            const shown = used < 1000 ? String(used) : used < 100000 ? (used / 1000).toFixed(1) + "k" : Math.round(used / 1000) + "k";
             const msgCount = messages.filter(m => m.role === "user" || m.role === "assistant").length;
             return (
-              <div title={`Context used (last response): ${used.toLocaleString()} / ${CHAT_MODEL_CTX.toLocaleString()} tokens (${pct.toFixed(1)}%). ${msgCount} messages this session.`}
+              <div title={`The last reply re-read ${used.toLocaleString()} tokens (the whole chat so far). Every message re-sends the conversation, so this grows each turn; the bar fills toward 10,000, where the long-chat reminder appears. ↺ Clear resets it. ${msgCount} messages this session.`}
                 style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, marginLeft: 6, minWidth: 72 }}>
                 <span style={{ fontSize: Math.max(11, fontSize - 4), fontWeight: 600, color, fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
-                  {pct.toFixed(1)}% · {msgCount}msg
+                  {shown} tok · {msgCount}msg
                 </span>
                 <div style={{ width: 72, height: 3, borderRadius: 2, background: "var(--color-border-tertiary)", overflow: "hidden" }}>
                   <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 2, transition: "width 0.4s ease, background 0.4s ease" }} />
@@ -10659,7 +10773,7 @@ function App() {
               </div>
             )}
             <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-warning)", margin: "5px 0 0", fontStyle: "italic", background: "var(--color-background-warning)", padding: "4px 8px", borderRadius: "var(--border-radius-sm)" }}>
-              ⚠ Stored in browser localStorage — readable by any browser extension with access to this page. Sent only to Anthropic's API. Get a key at console.anthropic.com.
+              ⚠ Stored in browser localStorage — readable by any browser extension with access to this page. Sent only to Anthropic's API. Get a key at platform.claude.com.
             </p>
           </div>
           <p style={{ ...secTitle, color: "var(--color-accent-purple)", fontWeight: 700, textDecoration: "underline" }}>Azure TTS Key</p>
@@ -12073,7 +12187,7 @@ async function gradeClozeWithAI(apiKey, sentence, answer, typed) {
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: 200, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: 300, ...TOOLS_OPTS, messages: [{ role: "user", content: prompt }] }),
   });
   if (!resp.ok) throw new Error("API " + resp.status);
   const data = await resp.json();
