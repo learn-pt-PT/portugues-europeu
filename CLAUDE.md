@@ -53,6 +53,8 @@ HANDOFF PROMPT captures a session for continuity in a new session. NEW FEATURES 
 
 The app targets European Portuguese (PT-PT) only, so Brazilian Portuguese variants are wrong here. Any Portuguese content you generate or review (vocabulary, idioms, prompts, chip carving terms, UI labels) must meet a 100% accuracy standard. Flag uncertainty rather than guessing, and if a term varies by region within Portugal, say so.
 
+A PT-PT accuracy review covers every dataset that holds Portuguese, not a subset: PHRASES, IDIOMS, SLANG, FALSE_FRIENDS, COGNATES, OPPOSITES, WORD_ORDER_ITEMS, CULTURE_NOTES, GRAMMAR_SECTIONS, GRAMMAR_TOPICS, GRAMMAR_FOCUS_TOPICS, TENSE_USAGE, SPOKEN_SHORTCUTS, CONJ_LEVEL_GROUPS, CHIP_CARVING_VOCAB, IRREGULAR_VERBS, SEMI_IRREGULAR_ER_IR_VERBS, REGULAR_AR_VERBS, REGULAR_ER_IR_VERBS, MINIMAL_PAIRS, CONTRAST_TO_IPA, PRONUNCIATION_GUIDE, IPA_GUIDE, NUMBERS, NUM_WORDS with yearToPT, GENDERED_NOUNS, MEDIA_SECTIONS, SH_VOCAB, SH_VOCAB_EN, ONOMATOPOEIA, ONOMA_CATEGORIES, RP_SECTION_MAP and HELP_SECTIONS, plus the Portuguese guidance inside the AI prompts (buildSystemPrompt, including the colloquial register block, and buildConjugationPrompt). SH_QUOTES is excluded: it is deliberately Brazilian source text used only as internal AI context. Before each review, re-run grep `^const [A-Z_]+ =` and add any new dataset that holds Portuguese to this list.
+
 ## Known housekeeping items (do not act on these unless asked)
 
 The app has not had a full audit pass. The recommendation is to run the AUDIT PROMPT skill and clear at least P1 and P2 findings before major new development.
