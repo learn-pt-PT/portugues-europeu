@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.6 -->
+  <!-- version: 3.5.7 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +97,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.6", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.7", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -3423,9 +3423,15 @@ const CONJ_EXPECTED_TENSES = {
 };
 const CONJ_EXPECTED_NAMES = Object.keys(CONJ_EXPECTED_TENSES);
 
+// True if v is a string, or absent (undefined/null). Rendered model fields must pass this:
+// an object or array reaching JSX throws and blanks the app (v3.5.7, P2-001).
+const isTextOrAbsent = v => v == null || typeof v === "string";
+
 // Returns null if a conjugation entry has the expected shape, otherwise a short description of the problem.
 function conjEntryProblem(entry) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "entry is not an object";
+  if (!isTextOrAbsent(entry.infinitive)) return "infinitive is not text";
+  if (!isTextOrAbsent(entry.meaning)) return "meaning is not text";
   const tenses = entry.tenses;
   if (!Array.isArray(tenses) || tenses.length !== 11) return `expected 11 tenses, got ${Array.isArray(tenses) ? tenses.length : typeof tenses}`;
   const tenseNames = tenses.map(t => t && t.name);
@@ -3439,8 +3445,32 @@ function conjEntryProblem(entry) {
     if (!t.rows.every(r => Array.isArray(r) && r.length >= 2 && typeof r[0] === "string" && (typeof r[1] === "string" || r[1] === null))) { // null: defective verb, no form
       return `tense "${t.name}" has a row that is not [pronoun, form] text`;
     }
+    if (!isTextOrAbsent(t.example_pt) || !isTextOrAbsent(t.example_en)) {
+      return `tense "${t.name}" has an example that is not text`;
+    }
   }
   return null;
+}
+
+// Vocab card (buildVocabPrompt reply): null if safe to render and persist, otherwise the problem (v3.5.7, P2-001).
+const VOCAB_CARD_TEXT_FIELDS = ["meaning_en", "ep_equivalent", "ep_note", "example_ep", "example_en", "book_quote", "book_quote_en"];
+function vocabCardProblem(card) {
+  if (!card || typeof card !== "object" || Array.isArray(card)) return "card is not an object";
+  if (typeof card.word_bp !== "string" || !card.word_bp) return "word_bp is not text";
+  const bad = VOCAB_CARD_TEXT_FIELDS.find(k => !isTextOrAbsent(card[k]));
+  if (bad) return `${bad} is not text`;
+  if (card.is_bp_specific != null && typeof card.is_bp_specific !== "boolean") return "is_bp_specific is not true/false";
+  return null;
+}
+
+// Drops saved review cards that would crash the render; used when pe_vocab_review is loaded.
+function validateVocabReview(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((card, i) => {
+    const problem = vocabCardProblem(card);
+    if (problem) console.warn(`[pe] vocab review entry ${i} dropped: ${problem}`);
+    return !problem;
+  });
 }
 
 // Parse a conjugation API reply and check its shape; throws SyntaxError if either fails.
@@ -4825,9 +4855,10 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
     if (!quizVerb) { prefetchPromiseRef.current = null; return; }
     if (conjCache.current[quizVerb]) { prefetchPromiseRef.current = null; return; } // already cached
     let cancelled = false;
+    const prefetchController = new AbortController(); // v3.5.7 P3-004: abort (and stop billing) when the verb changes
     const promise = (async () => {
       try {
-        const resp = await callToolsModel(apiKey, buildConjugationPrompt(quizVerb), 4600);
+        const resp = await callToolsModel(apiKey, buildConjugationPrompt(quizVerb), 4600, prefetchController.signal);
         if (cancelled || !resp.ok) return;  // !resp.ok: prefetch failure — silent by design (non-fatal background fetch)
         const data = await resp.json();
         if (cancelled) return;
@@ -4844,7 +4875,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
       // Clear the ref once the prefetch has settled so subsequent verbs get a fresh slot.
       if (prefetchPromiseRef.current === promise) prefetchPromiseRef.current = null;
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; prefetchController.abort(); };
   }, [quizVerb]);
 
   // Close dropdown on outside click
@@ -9744,7 +9775,7 @@ function AppMain() {
   const [vocabCard, setVocabCard] = useState(null);
   const [vocabLoading, setVocabLoading] = useState(false);
   const [vocabError, setVocabError] = useState("");
-  const [vocabReview, setVocabReview] = useState(() => ls("pe_vocab_review", []));
+  const [vocabReview, setVocabReview] = useState(() => validateVocabReview(ls("pe_vocab_review", []))); // v3.5.7 P2-001: drop entries that would crash the render
   const [vocabShowReview, setVocabShowReview] = useState(false);
   const [showVocab, setShowVocab] = useState(() => ls("pe_show_vocab", true));
   const [showTranslation, setShowTranslation] = useState(() => ls("pe_show_translation", true));
@@ -9804,8 +9835,11 @@ function AppMain() {
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const vocabCache = useRef({});
-  const conjCache = useRef(validateConjCache(ls("pe_conj_cache", {})));  // persisted across sessions; validated on load (CACHE-01)
-  const [conjCacheCount, setConjCacheCount] = useState(() => Object.keys(validateConjCache(ls("pe_conj_cache", {}))).length);
+  // Persisted across sessions; validated on load (CACHE-01). Parsed once: a useRef argument is evaluated on every
+  // render, and AppMain re-renders on every streamed token (v3.5.7, P3-003).
+  const [initialConjCache] = useState(() => validateConjCache(ls("pe_conj_cache", {})));
+  const conjCache = useRef(initialConjCache);
+  const [conjCacheCount, setConjCacheCount] = useState(() => Object.keys(initialConjCache).length);
   // P-03: debounce conjCache writes — coalesces rapid cache updates into a single localStorage write.
   // scheduleConjCacheWrite() replaces all four direct lsSet("pe_conj_cache", ...) call sites.
   // The explicit cache clear in clearConjCache() writes {} directly and bypasses this debounce intentionally.
@@ -10104,13 +10138,9 @@ function AppMain() {
   }, [ttsSupported]);
 
   const speak = useCallback(async (text) => {
-    // Strip correction block (--- or Correction:/Correção: on its own line) and translation block (=== on its own line).
-    const clean = text
-      .replace(/(^|\n)(---\s*$|===\s*$|Correction:\s*$|Corre[cç][aã]o:\s*$)[\s\S]*/m, "")
-      .replace(/\*[^*]+\*/g, "")
-      .replace(/\[.*?\]/g, "") // Strips [bracket]-enclosed content from TTS — intentional. Phonetic annotations in brackets will not be spoken.
-      .replace(/[#_`]/g, "")
-      .trim();
+    // Same cleanup as saved recordings (v3.5.7, P3-006): cut the correction and translation blocks, keep words
+    // inside *emphasis* (only the markers go), and drop [bracketed] annotations. See peSpeakableText.
+    const clean = peSpeakableText(text);
     if (!clean) return;
     const currentVoice = selectedVoiceRef.current;
     const isAzureVoice = currentVoice === null || currentVoice?.name?.startsWith("__azure");
@@ -10405,26 +10435,39 @@ function AppMain() {
   const fetchVocabCard = async (word, pos) => {
     const cacheKey = `${pos}:${word}`;
     if (vocabCache.current[cacheKey]) {
+      // v3.5.7 P3-001: cancel any slower earlier fetch so its reply cannot replace this card later.
+      vocabAbortRef.current?.abort();
+      vocabAbortRef.current = null;
+      setVocabLoading(false); setVocabError("");
       setVocabCard(vocabCache.current[cacheKey]);
       return;
     }
     vocabAbortRef.current?.abort();
     const vocabController = new AbortController();
     vocabAbortRef.current = vocabController;
+    const isCurrent = () => vocabAbortRef.current === vocabController; // a newer draw owns the visible state otherwise
     setVocabLoading(true); setVocabCard(null); setVocabError("");
     const bookQuote = SH_QUOTES[pos]?.[word] || "";
     try {
       const resp = await callToolsModel(apiKey, buildVocabPrompt(word, pos, level, bookQuote), 800, vocabController.signal);
+      if (!isCurrent()) return;
       if (!resp.ok) { setVocabError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} error — try again.`); setVocabLoading(false); return; }
       const data = await resp.json();
+      if (!isCurrent()) return;
       if (data.error) { setVocabError(`API error: ${data.error.message}`); setVocabLoading(false); return; }
       const raw = firstText(data);
       try {
         const card = extractJSON(raw);
+        const problem = vocabCardProblem(card); // v3.5.7 P2-001
+        if (problem) throw new SyntaxError(problem);
         vocabCache.current[cacheKey] = card;
         setVocabCard(card);
       } catch { setVocabError("Could not parse response. Try again."); }
-    } catch (err) { if (err?.name === "AbortError") { setVocabLoading(false); return; } setVocabError(`Connection error: ${err.message}`); }
+    } catch (err) {
+      if (!isCurrent()) return;
+      if (err?.name === "AbortError") { setVocabLoading(false); return; }
+      setVocabError(`Connection error: ${err.message}`);
+    }
     setVocabLoading(false);
   };
 
@@ -10443,6 +10486,7 @@ function AppMain() {
       const raw = firstText(data);
       try {
         const card = extractJSON(raw);
+        if (vocabCardProblem(card)) return; // v3.5.7 P2-001: never cache a card that would crash the render
         vocabCache.current[cacheKey] = card;
       } catch { /* silently discard malformed prefetch */ }
     } catch { /* silently discard network errors and aborts on prefetch */ }
@@ -10555,26 +10599,33 @@ function AppMain() {
     return null;
   };
 
-  const lookupVerb = async () => {
-    const v = verbInput.replace(/[\x00-\x1F\x7F]/g, "").trim();
+  // Shared body of lookupVerb and lookupVerbFor (merged in v3.5.7, P3-002). Any newer lookup, cached or
+  // not, aborts the older request, and only the current request may touch the visible state (P3-002).
+  const runConjLookup = async (v) => {
     if (!v) return;
     // Stage 1: structural check (free, instant)
     const structuralError = validateVerbInput(v);
-    if (structuralError) { setConjError(structuralError); setConjugation(null); return; }
+    if (structuralError) { conjAbortRef.current?.abort(); conjAbortRef.current = null; setConjLoading(false); setConjError(structuralError); setConjugation(null); return; }
     // Stage 2: serve from cache if available
     if (conjCache.current[v]) {
+      conjAbortRef.current?.abort();
+      conjAbortRef.current = null;
+      setConjLoading(false);
       setConjugation(conjCache.current[v]);
       setConjError("");
       return;
     }
-    setConjLoading(true); setConjugation(null); setConjError("");
     conjAbortRef.current?.abort();
     const conjController = new AbortController();
     conjAbortRef.current = conjController;
+    const isCurrent = () => conjAbortRef.current === conjController;
+    setConjLoading(true); setConjugation(null); setConjError("");
     try {
-      const resp = await callToolsModel(apiKey, buildConjugationPrompt(v), 4600, conjAbortRef.current.signal);
+      const resp = await callToolsModel(apiKey, buildConjugationPrompt(v), 4600, conjController.signal);
+      if (!isCurrent()) return;
       if (!resp.ok) { setConjError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} — try again.`); setConjLoading(false); return; }
       const data = await resp.json();
+      if (!isCurrent()) return;
       if (data.error) { setConjError(`API error: ${data.error.message}`); setConjLoading(false); return; }
       const raw = firstText(data);
       if (!raw) { setConjError("Empty response from API. Try again."); setConjLoading(false); return; }
@@ -10587,42 +10638,22 @@ function AppMain() {
       } catch (parseErr) {
         setConjError(`Could not parse conjugation data. Try again. (${parseErr.message})`);
       }
-    } catch (err) { if (err?.name === "AbortError") { setConjLoading(false); return; } setConjError(`Connection error: ${err.message}`); }
+    } catch (err) {
+      if (!isCurrent()) return;
+      if (err?.name === "AbortError") { setConjLoading(false); return; }
+      setConjError(`Connection error: ${err.message}`);
+    }
     setConjLoading(false);
   };
 
+  const lookupVerb = () => runConjLookup(verbInput.replace(/[\x00-\x1F\x7F]/g, "").trim());
+
   // lookupVerbFor: same as lookupVerb but takes an explicit verb string (used by Random verb button)
-  const lookupVerbFor = async (verb) => {
+  const lookupVerbFor = (verb) => {
     const v = verb.trim();
     if (!v) return;
     setVerbInput(v);
-    const structuralError = validateVerbInput(v);
-    if (structuralError) { setConjError(structuralError); setConjugation(null); return; }
-    if (conjCache.current[v]) {
-      setConjugation(conjCache.current[v]);
-      setConjError("");
-      return;
-    }
-    conjAbortRef.current?.abort();
-    const conjController = new AbortController();
-    conjAbortRef.current = conjController;
-    setConjLoading(true); setConjugation(null); setConjError("");
-    try {
-      const resp = await callToolsModel(apiKey, buildConjugationPrompt(v), 4600, conjAbortRef.current.signal);
-      if (!resp.ok) { setConjError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} — try again.`); setConjLoading(false); return; }
-      const data = await resp.json();
-      if (data.error) { setConjError(`API error: ${data.error.message}`); setConjLoading(false); return; }
-      const raw = firstText(data);
-      if (!raw) { setConjError("Empty response from API. Try again."); setConjLoading(false); return; }
-      try {
-        const parsed = parseConjugation(raw);
-        conjCacheInsert(conjCache.current, v, parsed);
-        scheduleConjCacheWrite();
-        setConjCacheCount(Object.keys(conjCache.current).length);
-        setConjugation(parsed);
-      } catch (parseErr) { setConjError(`Could not parse conjugation data. Try again. (${parseErr.message})`); }
-    } catch (err) { if (err?.name === "AbortError") { setConjLoading(false); return; } setConjError(`Connection error: ${err.message}`); }
-    setConjLoading(false);
+    return runConjLookup(v);
   };
 
   const handleKey = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
@@ -12713,8 +12744,8 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
       clozeAbortRef.current = controller;
       try {
         const aiResult = await gradeClozeWithAI(apiKey, currentItem.pt, currentItem.answer, typed, controller.signal);
-        scored = aiResult.correct ? "correct" : (accentless ? "accent" : "wrong");
-        setAiNote(aiResult.note || "");
+        scored = aiResult?.correct === true ? "correct" : (accentless ? "accent" : "wrong"); // v3.5.7 P3-005: "false" is truthy
+        setAiNote(typeof aiResult?.note === "string" ? aiResult.note : "");
       } catch (e) {
         if (e?.name === "AbortError") return; // tab closed mid-request: leave state alone
         // AI failed — fall back to deterministic
