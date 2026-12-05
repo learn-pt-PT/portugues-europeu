@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.4 -->
+  <!-- version: 3.5.5 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +97,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.4", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.5", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -1790,6 +1790,9 @@ const MEDIA_SECTIONS = [
     { label: "Fernando Rocha (YouTube)", url: "https://www.youtube.com/c/FernandoRochaComedy", desc: "Portuguese comedian and TV presenter known for light, family-friendly humour" },
     { label: "Guilherme Geirinhas (YouTube)", url: "https://www.youtube.com/@GuilhermeGeirinhas", desc: "Portuguese comedian producing short-form sketch comedy and observational humour" },
     { label: "Ricardo Mateus (YouTube)", url: "https://www.youtube.com/@mat3us/videos", desc: "Ricardo 'Mateus' — Portuguese full-time designer and poker player; YouTube channel supporting his Twitch stream." },
+    { label: "Diogo Batáguas (YouTube)", url: "https://www.youtube.com/@BataguasD/videos", desc: "Portuguese stand-up comedian; his weekly Conteúdo do Batáguas episodes riff on Portuguese news, politics and pop culture" },
+    { label: "Por Falar Noutra Coisa (YouTube)", url: "https://www.youtube.com/@PorFalarNoutraCoisa/videos", desc: "Comedian Guilherme Duarte's channel: sketches, casual talk and everyday observations about life in Portugal" },
+    { label: "Gato Fedorento (YouTube)", url: "https://www.youtube.com/@gatofedorento/videos", desc: "Official channel of the comedy group Gato Fedorento (Ricardo Araújo Pereira, José Diogo Quintela, Miguel Góis, Tiago Dores): classic sketches and political satire" },
   ]},
   { id: "s17", pt: "Artesanato, DIY e Casa", en: "Crafts, DIY & Home", links: [
     { label: "Trabalhos Manuais da Di (YouTube)", url: "https://www.youtube.com/c/TrabalhosManuaisdaDi/videos", desc: "Portuguese craft channel focused on handmade projects, sewing, and DIY tutorials" },
@@ -1813,6 +1816,7 @@ const MEDIA_SECTIONS = [
     { label: "Sabor Intenso (YouTube)", url: "https://www.youtube.com/@SaborIntenso/videos", desc: "Portuguese cooking channel focused on traditional and regional recipes" },
     { label: "Cozinha do Miguel (YouTube)", url: "https://www.youtube.com/@CozinhadoMiguel/videos", desc: "Portuguese chef Miguel Rocha Vieira sharing recipes and cooking techniques on YouTube" },
     { label: "Tuga na Cozinha (YouTube)", url: "https://www.youtube.com/@TuganaCozinha", desc: "Portuguese cooking channel featuring home-style traditional dishes" },
+    { label: "Cara Coroa (YouTube)", url: "https://www.youtube.com/@CaraCoroa/videos", desc: "João and Pedro's entertainment channel: cooking and supermarket challenges, interactive videos and vlogs" },
 
   ]},
   { id: "s07", pt: "História e Cultura", en: "History & Culture", links: [
@@ -1973,6 +1977,8 @@ const MEDIA_SECTIONS = [
     { label: "Marco Neves — Língua Portuguesa", url: "https://www.youtube.com/@marconeves/videos", desc: "Portuguese linguist and author explaining language curiosities and EP grammar" },
     { label: "A Tua Filosofia", url: "https://www.youtube.com/@ATuaFilosofia/videos", desc: "Portuguese YouTube channel making philosophy accessible — ideas explained in plain language" },
     { label: "Luís Pinto TekTest — Tecnologia", url: "https://www.youtube.com/@LuisPintoTekTest/videos", desc: "Portuguese technology review and analysis channel" },
+    { label: "Bernardo Almeida — Tecnologia", url: "https://www.youtube.com/@bernardoalmeida/videos", desc: "Portuguese tech channel with over a million subscribers: reviews, unboxings, tutorials and room tours" },
+    { label: "Joana Gentil", url: "https://www.youtube.com/@JoanaGentil/videos", desc: "Lifestyle vlogger: home, beauty, personal opinions and everyday life in Portugal" },
     { label: "Olívia Ortiz", url: "https://www.youtube.com/@OliviaOrtiz/videos", desc: "Portuguese actress and TV presenter; travel vlogs, lifestyle content, and behind-the-scenes television footage." },
     { label: "Rádio Portuense Online", url: "https://www.youtube.com/c/R%C3%A1dioPortuenseOnline", desc: "Online radio channel from Porto broadcasting music and local content" },
     { label: "Como os Pés na Terra", url: "https://www.youtube.com/c/Comosp%C3%A9snaterra", desc: "Portuguese-language channel on permaculture, sustainability, agroforestry, natural building, and off-grid living." },
@@ -2010,6 +2016,7 @@ const MEDIA_SECTIONS = [
     { label: "Cidades de Portugal (YouTube)", url: "https://www.youtube.com/@CidadesdePortugal/videos", desc: "Episode-per-city series exploring the history, culture, and points of interest of Portuguese towns and cities (KuriakosTV)." },
     { label: "Meio Cheio (YouTube)", url: "https://www.youtube.com/@MeioCheio/videos", desc: "Portuguese couple's video diary: motorhome travel across Europe, van conversions, home renovation, and alternative lifestyle." },
     { label: "Remote Portugal (YouTube)", url: "https://www.youtube.com/@RemotePortugal/videos", desc: "Education and community platform for remote workers in Portugal — practical guides, tools, and shared experiences." },
+    { label: "Travel Inspire (YouTube)", url: "https://www.youtube.com/@travelinspirept/videos", desc: "Portuguese couple who left everything to travel the world; travel vlogs narrated in European Portuguese" },
   ]},
 ];
 const MEDIA_SECTIONS_SORTED = [...MEDIA_SECTIONS].sort((a, b) => a.en.localeCompare(b.en, "en"));
