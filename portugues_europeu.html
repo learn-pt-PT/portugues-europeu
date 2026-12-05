@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.1 -->
+  <!-- version: 3.5.2 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +97,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -2937,6 +2937,35 @@ const CHAT_MODEL_CTX = 1000000;
 const CHAT_OPTS  = { output_config: { effort: "low" } };
 const TOOLS_OPTS = { thinking: { type: "disabled" }, output_config: { effort: "low" } };
 
+// v3.5.2: shared request pieces. The same headers and tools-model request used to be copied at nine call
+// sites, which is how their behaviour drifted apart. Callers keep their own error wording.
+const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+function anthropicHeaders(apiKey) {
+  return {
+    "Content-Type": "application/json",
+    "anthropic-version": ANTHROPIC_API_VERSION,
+    "anthropic-dangerous-direct-browser-access": "true",
+    ...(apiKey ? { "x-api-key": apiKey } : {}),
+  };
+}
+// One-shot, non-streaming request to TOOLS_MODEL with a single user prompt. Returns the fetch Response.
+function callToolsModel(apiKey, prompt, maxTokens, signal) {
+  return fetch(ANTHROPIC_URL, {
+    method: "POST",
+    headers: anthropicHeaders(apiKey),
+    signal,
+    body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: maxTokens, ...TOOLS_OPTS, messages: [{ role: "user", content: prompt }] }),
+  });
+}
+// Text of the first text block of a Messages API response, or "".
+function firstText(data) { return data?.content?.find(b => b.type === "text")?.text || ""; }
+// Add a conjugation to the in-memory cache, evicting the oldest entry beyond 100 verbs (FIFO).
+function conjCacheInsert(cache, verb, entry) {
+  cache[verb] = entry;
+  const keys = Object.keys(cache);
+  if (keys.length > 100) delete cache[keys[0]];
+}
+
 function ls(key, fallback) { try { const v = localStorage.getItem(key); return v !== null ? JSON.parse(v) : fallback; } catch { return fallback; } }
 // lsSet error callback: populated by App component on mount so the storage-full
 // warning is rendered as a React element rather than raw DOM manipulation (C-12).
@@ -2970,49 +2999,58 @@ function extractJSON(raw) {
 // each tense has the correct row count. Entries failing any check are silently evicted and
 // will be re-fetched from the API on next use, preventing stale/corrupt data (CACHE-01).
 // Expected row counts: standard tenses = 6 rows; Imperativo = 4 rows; Infinitivo Pessoal = 6 rows.
+// v3.5.2: the shape check is shared, so fresh API results are validated before they are cached or
+// rendered (a malformed row used to throw during render and blank the app), not only on reload.
+const CONJ_EXPECTED_TENSES = {
+  "Presente do Indicativo":          6,
+  "Imperativo":                      4,
+  "Pretérito Perfeito Simples":      6,
+  "Pretérito Imperfeito do Indicativo": 6,
+  "Futuro do Indicativo":            6,
+  "Condicional":                     6,
+  "Presente do Conjuntivo":          6,
+  "Infinitivo Pessoal":              6,
+  "Pretérito Mais-que-Perfeito":     6,
+  "Pretérito Imperfeito do Conjuntivo": 6,
+  "Futuro do Conjuntivo":            6,
+};
+const CONJ_EXPECTED_NAMES = Object.keys(CONJ_EXPECTED_TENSES);
+
+// Returns null if a conjugation entry has the expected shape, otherwise a short description of the problem.
+function conjEntryProblem(entry) {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "entry is not an object";
+  const tenses = entry.tenses;
+  if (!Array.isArray(tenses) || tenses.length !== 11) return `expected 11 tenses, got ${Array.isArray(tenses) ? tenses.length : typeof tenses}`;
+  const tenseNames = tenses.map(t => t && t.name);
+  const missingTense = CONJ_EXPECTED_NAMES.find(name => !tenseNames.includes(name));
+  if (missingTense) return `missing tense "${missingTense}"`;
+  for (const t of tenses) {
+    const expectedRows = CONJ_EXPECTED_TENSES[t.name];
+    if (!Array.isArray(t.rows) || t.rows.length !== expectedRows) {
+      return `tense "${t.name}" has ${Array.isArray(t.rows) ? t.rows.length : typeof t.rows} rows, expected ${expectedRows}`;
+    }
+    if (!t.rows.every(r => Array.isArray(r) && r.length >= 2 && typeof r[0] === "string" && (typeof r[1] === "string" || r[1] === null))) { // null: defective verb, no form
+      return `tense "${t.name}" has a row that is not [pronoun, form] text`;
+    }
+  }
+  return null;
+}
+
+// Parse a conjugation API reply and check its shape; throws SyntaxError if either fails.
+function parseConjugation(raw) {
+  const parsed = extractJSON(raw);
+  const problem = conjEntryProblem(parsed);
+  if (problem) throw new SyntaxError(`malformed conjugation data (${problem})`);
+  return parsed;
+}
+
 function validateConjCache(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const EXPECTED_TENSES = {
-    "Presente do Indicativo":          6,
-    "Imperativo":                      4,
-    "Pretérito Perfeito Simples":      6,
-    "Pretérito Imperfeito do Indicativo": 6,
-    "Futuro do Indicativo":            6,
-    "Condicional":                     6,
-    "Presente do Conjuntivo":          6,
-    "Infinitivo Pessoal":              6,
-    "Pretérito Mais-que-Perfeito":     6,
-    "Pretérito Imperfeito do Conjuntivo": 6,
-    "Futuro do Conjuntivo":            6,
-  };
-  const expectedNames = Object.keys(EXPECTED_TENSES);
   const validated = {};
   for (const [verb, entry] of Object.entries(raw)) {
-    if (!entry || typeof entry !== "object") {
-      console.warn(`[pe] conjCache evicted "${verb}": entry is not an object`);
-      continue;
-    }
-    const tenses = entry.tenses;
-    if (!Array.isArray(tenses) || tenses.length !== 11) {
-      console.warn(`[pe] conjCache evicted "${verb}": expected 11 tenses, got ${Array.isArray(tenses) ? tenses.length : typeof tenses}`);
-      continue;
-    }
-    const tenseNames = tenses.map(t => t && t.name);
-    const missingTense = expectedNames.find(name => !tenseNames.includes(name));
-    if (missingTense) {
-      console.warn(`[pe] conjCache evicted "${verb}": missing tense "${missingTense}"`);
-      continue;
-    }
-    let rowFail = null;
-    for (const t of tenses) {
-      const expectedRows = EXPECTED_TENSES[t.name];
-      if (!Array.isArray(t.rows) || t.rows.length !== expectedRows) {
-        rowFail = `tense "${t.name}" has ${Array.isArray(t.rows) ? t.rows.length : typeof t.rows} rows, expected ${expectedRows}`;
-        break;
-      }
-    }
-    if (rowFail) {
-      console.warn(`[pe] conjCache evicted "${verb}": ${rowFail}`);
+    const problem = conjEntryProblem(entry);
+    if (problem) {
+      console.warn(`[pe] conjCache evicted "${verb}": ${problem}`);
       continue;
     }
     validated[verb] = entry;
@@ -4382,30 +4420,15 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
     let cancelled = false;
     const promise = (async () => {
       try {
-        const resp = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "anthropic-version": ANTHROPIC_API_VERSION,
-            "anthropic-dangerous-direct-browser-access": "true",
-            ...(apiKey ? { "x-api-key": apiKey } : {}),
-          },
-          body: JSON.stringify({
-            model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS,
-            messages: [{ role: "user", content: buildConjugationPrompt(quizVerb) }],
-          }),
-        });
+        const resp = await callToolsModel(apiKey, buildConjugationPrompt(quizVerb), 4600);
         if (cancelled || !resp.ok) return;  // !resp.ok: prefetch failure — silent by design (non-fatal background fetch)
         const data = await resp.json();
         if (cancelled) return;
-        const raw = data.content?.find(b => b.type === "text")?.text || "";
+        const raw = firstText(data);
         if (!raw) return;
-        const parsed = extractJSON(raw);
+        const parsed = parseConjugation(raw);
         if (conjCache.current[quizVerb]) return; // filled by a concurrent startSession call
-        conjCache.current[quizVerb] = parsed;
-        if (Object.keys(conjCache.current).length > 100) {
-          delete conjCache.current[Object.keys(conjCache.current)[0]];
-        }
+        conjCacheInsert(conjCache.current, quizVerb, parsed);
         scheduleConjCacheWrite();
       } catch { /* silent — prefetch failures are non-fatal; background fetch only */ }
     })();
@@ -4503,31 +4526,16 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
     setFetchLoading(true);
     setFetchError("");
     try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "anthropic-version": ANTHROPIC_API_VERSION,
-          "anthropic-dangerous-direct-browser-access": "true",
-          ...(apiKey ? { "x-api-key": apiKey } : {}),
-        },
-        body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS,
-          messages: [{ role: "user", content: buildConjugationPrompt(verb) }],
-        }),
-      });
+      const resp = await callToolsModel(apiKey, buildConjugationPrompt(verb), 4600);
       if (!resp.ok) {
         setFetchLoading(false);
         return { ok: false, error: resp.status === 429 ? "Rate limit — wait and retry." : `HTTP ${resp.status}` };
       }
       const data = await resp.json();
-      const raw = data.content?.find(b => b.type === "text")?.text || "";
+      const raw = firstText(data);
       if (!raw) { setFetchLoading(false); return { ok: false, error: "Empty API response." }; }
-      const parsed = extractJSON(raw);
-      conjCache.current[verb] = parsed;
-      if (Object.keys(conjCache.current).length > 100) {
-        delete conjCache.current[Object.keys(conjCache.current)[0]];
-      }
+      const parsed = parseConjugation(raw);
+      conjCacheInsert(conjCache.current, verb, parsed);
       scheduleConjCacheWrite();
       setFetchLoading(false);
       return { ok: true, data: parsed };
@@ -7812,22 +7820,10 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
     try {
       const hardcodedPt = buildHardcodedPtSet();
       const hardcodedEn = buildHardcodedEnSet();
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "anthropic-version": ANTHROPIC_API_VERSION,
-          "anthropic-dangerous-direct-browser-access": "true",
-          ...(apiKey ? { "x-api-key": apiKey } : {}),
-        },
-        body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 4000, ...TOOLS_OPTS,
-          messages: [{ role: "user", content: buildDrillPrompt(hardcodedPt, hardcodedEn) }],
-        }),
-      });
+      const resp = await callToolsModel(apiKey, buildDrillPrompt(hardcodedPt, hardcodedEn), 4000);
       if (!resp.ok) throw new Error(`API error ${resp.status}`);
       const data = await resp.json();
-      const raw = data.content?.find(b => b.type === "text")?.text || "";
+      const raw = firstText(data);
       const startArr = raw.indexOf("[");
       const endArr = raw.lastIndexOf("]");
       if (startArr === -1 || endArr === -1) throw new SyntaxError("No JSON array in response");
@@ -9245,7 +9241,32 @@ function CompanionFace({ isMale, speaking }) {
   );
 }
 
+// v3.5.2: error boundary. Without one, any render exception unmounted the whole tree and left a
+// blank page. Plain colours: the theme variables are applied inside AppMain, so they are not
+// available here. `App` keeps its name because the root render line at the end of the block uses it.
+class AppErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) { console.error("[pe] render error:", error, info?.componentStack); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    const msg = String(this.state.error?.message || this.state.error).slice(0, 300);
+    return (
+      <div role="alert" style={{ minHeight: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 24, background: "#faf8f5", color: "#3b3326", fontFamily: '"DM Sans", sans-serif', textAlign: "center" }}>
+        <p style={{ fontSize: 18, fontWeight: 600 }}>Something went wrong and the app stopped.</p>
+        <p style={{ fontSize: 13, color: "#7c6b52", maxWidth: 560, wordBreak: "break-word", fontFamily: "ui-monospace, Menlo, Consolas, monospace" }}>Error: {msg}</p>
+        <button onClick={() => window.location.reload()} style={{ fontSize: 16, padding: "8px 20px", borderRadius: 8, border: "1px solid #006633", background: "#006633", color: "#fff", cursor: "pointer" }}>Reload</button>
+        <p style={{ fontSize: 13, color: "#7c6b52" }}>Your settings and saved data are kept.</p>
+      </div>
+    );
+  }
+}
+
 function App() {
+  return <AppErrorBoundary><AppMain /></AppErrorBoundary>;
+}
+
+function AppMain() {
 
   const [theme, setTheme] = useState(() => ls("pe_theme", "light"));
   const [level, setLevel] = useState(() => ls("pe_level", "A2"));
@@ -9566,9 +9587,11 @@ function App() {
 
   const azureBlobUrlRef = useRef(null);
   const azureAudioRef = useRef(null);   // tracks live Azure Audio element for stop
+  const azureSeqRef = useRef(0);        // v3.5.2: bumped per request and on stop; only the latest request may play
 
   const speakViaAzure = useCallback(async (text, lang = "pt-PT") => {
     if (!azureKey || !azureRegion || !text) return false;
+    const seq = ++azureSeqRef.current;
     // Revoke any previous blob URL that wasn't cleaned up (e.g. GC before onended).
     if (!azureAudioRef.current && azureBlobUrlRef.current) {
       URL.revokeObjectURL(azureBlobUrlRef.current);
@@ -9592,6 +9615,7 @@ function App() {
         },
         body: ssml,
       });
+      if (seq !== azureSeqRef.current) return true; // superseded or stopped while fetching: drop silently
       if (!resp.ok) {
         const errText = await resp.text();
         console.error(`Azure TTS ${resp.status}:`, errText);
@@ -9601,6 +9625,9 @@ function App() {
       }
       setTtsNotice("");
       const blob = await resp.blob();
+      if (seq !== azureSeqRef.current) return true;
+      if (azureAudioRef.current) { azureAudioRef.current.pause(); azureAudioRef.current = null; }
+      if (azureBlobUrlRef.current) { URL.revokeObjectURL(azureBlobUrlRef.current); azureBlobUrlRef.current = null; }
       const url = URL.createObjectURL(blob);
       azureBlobUrlRef.current = url;
       const audio = new Audio(url);
@@ -9620,9 +9647,26 @@ function App() {
       };
       audio.onended = cleanup;
       audio.onerror = cleanup;
-      audio.play();
+      try {
+        await audio.play();
+      } catch (playErr) {
+        // play() rejects when the browser blocks autoplay (Safari, NotAllowedError) or cannot decode.
+        // Without this, `speaking` stayed true and no fallback ran, so nothing was heard.
+        if (azureAudioRef.current !== audio) {
+          // Stopped or replaced while starting: release only this clip, leave any newer one alone, no fallback.
+          if (peAvatarBus.audio === audio) { peAvatarBus.audio = null; peAvatarBus.env = null; }
+          if (azureBlobUrlRef.current === url) { URL.revokeObjectURL(url); azureBlobUrlRef.current = null; }
+          return true;
+        }
+        cleanup();
+        if (playErr?.name === "AbortError") return true; // interrupted by a pause: no fallback
+        console.warn("Azure audio playback failed:", playErr);
+        setTtsNotice(`Azure voice could not play (${playErr?.name || "error"}). Using the device voice.`);
+        return false;
+      }
       return true;
     } catch (e) {
+      if (seq !== azureSeqRef.current) return true; // superseded or stopped: no fallback
       console.error("Azure TTS fetch error:", e);
       setTtsNotice("Azure voice unreachable (check the region and connection). Using the device voice.");
       return false;
@@ -9667,6 +9711,7 @@ function App() {
 
   const stopSpeaking = useCallback(() => {
     window.speechSynthesis.cancel();
+    azureSeqRef.current++; // cancels any Azure request still in flight
     if (azureAudioRef.current) {
       azureAudioRef.current.pause();
       azureAudioRef.current.src = "";
@@ -9859,14 +9904,9 @@ function App() {
       chatController = new AbortController();
       chatAbortRef.current = chatController;
       prevController?.abort();
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      const resp = await fetch(ANTHROPIC_URL, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "anthropic-version": ANTHROPIC_API_VERSION,
-          "anthropic-dangerous-direct-browser-access": "true",
-          ...(apiKey ? { "x-api-key": apiKey } : {})
-        },
+        headers: anthropicHeaders(apiKey),
         signal: chatController.signal,
         body: JSON.stringify({
           model: CHAT_MODEL, max_tokens: 8000, ...CHAT_OPTS, // room for brief thinking plus a long translation
@@ -9927,7 +9967,10 @@ function App() {
       } else if (streamError && !replyText) {
         setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `*(API error: ${streamError})*`, _retryable: true, _retryText: text }]);
       } else {
-        const reply = replyText || "Desculpa, não percebi. Podes repetir?";
+        let reply = replyText || "Desculpa, não percebi. Podes repetir?";
+        // v3.5.2: a reply cut short used to look finished. Say so when it hit the length limit or the stream broke.
+        if (replyText && stopReason === "max_tokens") reply += "\n\n(Reply cut off: it reached the length limit.)";
+        else if (replyText && streamError) reply += `\n\n(Reply interrupted: ${streamError})`;
         setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: reply }]);
         if (usage) setLastUsage(usage);
       }
@@ -9959,18 +10002,11 @@ function App() {
     setVocabLoading(true); setVocabCard(null); setVocabError("");
     const bookQuote = SH_QUOTES[pos]?.[word] || "";
     try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
-        signal: vocabController.signal,
-        body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 800, ...TOOLS_OPTS,
-          messages: [{ role: "user", content: buildVocabPrompt(word, pos, level, bookQuote) }],
-        }),
-      });
+      const resp = await callToolsModel(apiKey, buildVocabPrompt(word, pos, level, bookQuote), 800, vocabController.signal);
       if (!resp.ok) { setVocabError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} error — try again.`); setVocabLoading(false); return; }
       const data = await resp.json();
       if (data.error) { setVocabError(`API error: ${data.error.message}`); setVocabLoading(false); return; }
-      const raw = data.content?.find(b => b.type === "text")?.text || "";
+      const raw = firstText(data);
       try {
         const card = extractJSON(raw);
         vocabCache.current[cacheKey] = card;
@@ -9988,18 +10024,11 @@ function App() {
     if (vocabCache.current[cacheKey]) return;
     const bookQuote = SH_QUOTES[pos]?.[word] || "";
     try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
-        body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 800, ...TOOLS_OPTS,
-          messages: [{ role: "user", content: buildVocabPrompt(word, pos, level, bookQuote) }],
-        }),
-        signal,
-      });
+      const resp = await callToolsModel(apiKey, buildVocabPrompt(word, pos, level, bookQuote), 800, signal);
       if (!resp.ok) return; // non-fatal background prefetch — silently discard HTTP errors
       const data = await resp.json();
       if (data.error) return;
-      const raw = data.content?.find(b => b.type === "text")?.text || "";
+      const raw = firstText(data);
       try {
         const card = extractJSON(raw);
         vocabCache.current[cacheKey] = card;
@@ -10131,26 +10160,15 @@ function App() {
     const conjController = new AbortController();
     conjAbortRef.current = conjController;
     try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
-        signal: conjAbortRef.current.signal,
-        body: JSON.stringify({
-          model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS,
-          messages: [{ role: "user", content: buildConjugationPrompt(v) }],
-        }),
-      });
+      const resp = await callToolsModel(apiKey, buildConjugationPrompt(v), 4600, conjAbortRef.current.signal);
       if (!resp.ok) { setConjError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} — try again.`); setConjLoading(false); return; }
       const data = await resp.json();
       if (data.error) { setConjError(`API error: ${data.error.message}`); setConjLoading(false); return; }
-      const raw = data.content?.find(b => b.type === "text")?.text || "";
+      const raw = firstText(data);
       if (!raw) { setConjError("Empty response from API. Try again."); setConjLoading(false); return; }
       try {
-        const parsed = extractJSON(raw);
-        conjCache.current[v] = parsed;
-        // FIFO cap: evict first-inserted entry when cache exceeds 100 verbs.
-        if (Object.keys(conjCache.current).length > 100) {
-          delete conjCache.current[Object.keys(conjCache.current)[0]];
-        }
+        const parsed = parseConjugation(raw);
+        conjCacheInsert(conjCache.current, v, parsed);
         scheduleConjCacheWrite();
         setConjCacheCount(Object.keys(conjCache.current).length);
         setConjugation(parsed);
@@ -10178,20 +10196,15 @@ function App() {
     conjAbortRef.current = conjController;
     setConjLoading(true); setConjugation(null); setConjError("");
     try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST", headers: { "Content-Type": "application/json", "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true", ...(apiKey ? { "x-api-key": apiKey } : {}) },
-        signal: conjAbortRef.current.signal,
-        body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: 4600, ...TOOLS_OPTS, messages: [{ role: "user", content: buildConjugationPrompt(v) }] }),
-      });
+      const resp = await callToolsModel(apiKey, buildConjugationPrompt(v), 4600, conjAbortRef.current.signal);
       if (!resp.ok) { setConjError(resp.status === 429 ? "Rate limit reached — wait a moment and try again." : `HTTP ${resp.status} — try again.`); setConjLoading(false); return; }
       const data = await resp.json();
       if (data.error) { setConjError(`API error: ${data.error.message}`); setConjLoading(false); return; }
-      const raw = data.content?.find(b => b.type === "text")?.text || "";
+      const raw = firstText(data);
       if (!raw) { setConjError("Empty response from API. Try again."); setConjLoading(false); return; }
       try {
-        const parsed = extractJSON(raw);
-        conjCache.current[v] = parsed;
-        if (Object.keys(conjCache.current).length > 100) { delete conjCache.current[Object.keys(conjCache.current)[0]]; }
+        const parsed = parseConjugation(raw);
+        conjCacheInsert(conjCache.current, v, parsed);
         scheduleConjCacheWrite();
         setConjCacheCount(Object.keys(conjCache.current).length);
         setConjugation(parsed);
@@ -12182,18 +12195,13 @@ function makeClozeItem(poolEntry) {
 }
 
 // AI grading prompt and response parser (optional mode — requires apiKey)
-async function gradeClozeWithAI(apiKey, sentence, answer, typed) {
+async function gradeClozeWithAI(apiKey, sentence, answer, typed, signal) {
   const prompt = `You are grading a European Portuguese cloze exercise.\n\nFull sentence: "${sentence}"\nBlank position answer: "${answer}"\nLearner typed: "${typed}"\n\nRespond with ONLY a JSON object with keys:\n  "correct": true or false\n  "note": one short sentence in English explaining any error, or "" if correct\n\nNo markdown, no extra text.`;
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": ANTHROPIC_API_VERSION, "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: 300, ...TOOLS_OPTS, messages: [{ role: "user", content: prompt }] }),
-  });
+  const resp = await callToolsModel(apiKey, prompt, 300, signal);
   if (!resp.ok) throw new Error("API " + resp.status);
   const data = await resp.json();
   const text = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("").trim();
-  const clean = text.replace(/```json|```/g, "").trim();
-  return JSON.parse(clean);
+  return extractJSON(text); // v3.5.2: tolerates a preamble or code fences, unlike JSON.parse on fence-stripped text
 }
 
 const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, fontSize }) {
@@ -12207,6 +12215,8 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
   const [aiNote, setAiNote] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
+  const clozeAbortRef = useRef(null); // v3.5.2: aborts AI grading if the tab unmounts mid-request
+  useEffect(() => () => clozeAbortRef.current?.abort(), []);
   const [stats, setStats] = useState({ correct: 0, accent: 0, wrong: 0 });
   // Within-session requeue (same pattern as VerbQuizTab)
   const firstPassLenRef = useRef(0);
@@ -12277,11 +12287,15 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
       // AI grading path
       setAiLoading(true);
       setAiError("");
+      clozeAbortRef.current?.abort();
+      const controller = new AbortController();
+      clozeAbortRef.current = controller;
       try {
-        const aiResult = await gradeClozeWithAI(apiKey, currentItem.pt, currentItem.answer, typed);
+        const aiResult = await gradeClozeWithAI(apiKey, currentItem.pt, currentItem.answer, typed, controller.signal);
         scored = aiResult.correct ? "correct" : (accentless ? "accent" : "wrong");
         setAiNote(aiResult.note || "");
       } catch (e) {
+        if (e?.name === "AbortError") return; // tab closed mid-request: leave state alone
         // AI failed — fall back to deterministic
         setAiError("AI grading failed; using exact match.");
         scored = normTyped === normAnswer ? "correct" : (accentless ? "accent" : "wrong");
@@ -12586,9 +12600,15 @@ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(
     });
   }
   function run(code) {
+    // An inline script runs synchronously when appended, but its exceptions go to window "error",
+    // not to our promise chain. Catch them so fail() replaces the spinner (v3.5.2).
+    var failed = null;
+    function onErr(e) { failed = e.error || new Error(e.message); }
+    window.addEventListener("error", onErr);
     var s = document.createElement("script");
     s.textContent = code;
-    document.body.appendChild(s);
+    try { document.body.appendChild(s); } finally { window.removeEventListener("error", onErr); }
+    if (failed) throw failed;
   }
   function fail(err) {
     console.error("[pe] start-up failed:", err);
