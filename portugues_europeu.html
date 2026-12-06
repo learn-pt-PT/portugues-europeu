@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.15 -->
+  <!-- version: 3.5.16 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +100,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.15", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.16", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -3352,12 +3352,28 @@ function anthropicHeaders(apiKey) {
     ...(apiKey ? { "x-api-key": apiKey } : {}),
   };
 }
+// v3.5.16 (P3-003): Claude requests used to have no timeout, so a hung connection left a spinner forever.
+// Tool calls give up after PE_TOOLS_TIMEOUT_MS and the chat stream after PE_CHAT_IDLE_MS without data.
+// A timeout rejects with a DOMException named "TimeoutError" (callers' AbortError checks stay for user aborts).
+const PE_TOOLS_TIMEOUT_MS = 60000;
+const PE_CHAT_IDLE_MS = 60000;
+const PE_TOOLS_TIMEOUT_TEXT = "Request timed out — try again.";
+// Error text for a failed tool request: the timeout wording, otherwise the connection error.
+function peToolErrText(err) { return err?.name === "TimeoutError" ? PE_TOOLS_TIMEOUT_TEXT : `Connection error: ${err?.message || err}`; }
 // One-shot, non-streaming request to TOOLS_MODEL with a single user prompt. Returns the fetch Response.
+// The timer is not cleared when the headers arrive, so it also covers reading the body (resp.json());
+// firing after the body has been read does nothing.
 function callToolsModel(apiKey, prompt, maxTokens, signal) {
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(new DOMException(PE_TOOLS_TIMEOUT_TEXT, "TimeoutError")), PE_TOOLS_TIMEOUT_MS);
+  if (signal) {
+    if (signal.aborted) ctl.abort(signal.reason);
+    else signal.addEventListener("abort", () => ctl.abort(signal.reason), { once: true });
+  }
   return fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: anthropicHeaders(apiKey),
-    signal,
+    signal: ctl.signal,
     body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: maxTokens, ...TOOLS_OPTS, messages: [{ role: "user", content: prompt }] }),
   });
 }
@@ -4967,6 +4983,10 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
   // Track an in-flight prefetch Promise so startSession can await it instead of
   // launching a competing API call (which risks a 429 and the "data unavailable" error).
   const prefetchPromiseRef = useRef(null);
+  // v3.5.16 (P3-002): the verb currently selected, read after a fetch returns so a slow fetch for a verb the
+  // user has since changed cannot start a quiz for the old verb under the new verb's label.
+  const quizVerbRef = useRef(quizVerb);
+  quizVerbRef.current = quizVerb;
 
   // Honour externalLaunch (from "Quiz this verb" button in Conjugator)
   useEffect(() => {
@@ -5114,16 +5134,18 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
       return { ok: true, data: parsed };
     } catch (err) {
       setFetchLoading(false);
-      return { ok: false, error: `Connection error: ${err.message}` };
+      return { ok: false, error: peToolErrText(err) };
     }
   }
 
   async function startSession() {
     if (!quizVerb) return;
     setFetchError("");
-    const result = await fetchConjugation(quizVerb);
+    const verb = quizVerb;
+    const result = await fetchConjugation(verb);
+    if (quizVerbRef.current !== verb) return; // P3-002: verb changed while loading; the user starts again for the new one
     if (!result.ok) {
-      setFetchError("Conjugation data unavailable for this verb. Try the Conjugator panel or choose a different verb.");
+      setFetchError(result.error === PE_TOOLS_TIMEOUT_TEXT ? PE_TOOLS_TIMEOUT_TEXT : "Conjugation data unavailable for this verb. Try the Conjugator panel or choose a different verb.");
       return;
     }
     const items = buildItems(result.data);
@@ -8420,7 +8442,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
       setScore({ correct: 0, total: 0 });
       resetItem();
     } catch (e) {
-      setExtrasError("Failed to fetch extras: " + e.message);
+      setExtrasError(e?.name === "TimeoutError" ? PE_TOOLS_TIMEOUT_TEXT : "Failed to fetch extras: " + e.message);
     } finally {
       setFetchingExtras(false);
     }
@@ -9160,6 +9182,9 @@ function peSpeakableText(content) {
   let t = String(content || "");
   const cut = t.search(/(^|\n)(===|---\s*$|Correction:|Corre[cç][aã]o:)/m);
   if (cut !== -1) t = t.slice(0, cut);
+  // v3.5.16 (P3-001): the Azure voice drops the s of "s'calhar" even mid-sentence; speak it as "se calhar"
+  // (the same words), as peTtsText does for list buttons. The colloquial register asks Claude for "s'calhar".
+  t = t.replace(/(^|[^\p{L}])([Ss])['’]calhar/gu, "$1$2e calhar");
   return t.replace(/\[.*?\]/g, "").replace(/[*#_`]/g, "").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
 }
 
@@ -10536,11 +10561,18 @@ function AppMain() {
     setLoading(true);
 
     let chatController = null;
+    // P3-003: abort if nothing arrives for PE_CHAT_IDLE_MS (no headers, or a stalled stream). Reset per chunk.
+    let idleTimer = null, timedOut = false;
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { timedOut = true; chatController?.abort(); }, PE_CHAT_IDLE_MS);
+    };
     try {
       const prevController = chatAbortRef.current;
       chatController = new AbortController();
       chatAbortRef.current = chatController;
       prevController?.abort();
+      armIdle();
       const resp = await fetch(ANTHROPIC_URL, {
         method: "POST",
         headers: anthropicHeaders(apiKey),
@@ -10574,6 +10606,7 @@ function AppMain() {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        armIdle();
         buf += decoder.decode(value, { stream: true });
         let nl;
         while ((nl = buf.indexOf("\n")) >= 0) {
@@ -10612,12 +10645,20 @@ function AppMain() {
         if (usage) setLastUsage(usage);
       }
     } catch (err) {
+      if (err?.name === "AbortError" && timedOut) {
+        // P3-003: our idle timer, not the user. Any partial reply is dropped; Retry resends the message.
+        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: "*(No response for 60 seconds — the connection may have dropped. Try again.)*", _retryable: true, _retryText: text }]);
+        setLoading(false);
+        setTimeout(() => inputRef.current?.focus(), 50);
+        return;
+      }
       if (err?.name === "AbortError") { setLoading(false); return; }
       // Safe to return here: finally checks chatController?.signal?.aborted,
       // which is true after abort(), so setLoading(false) won't be called twice.
       const errMsg = err?.message || String(err);
       setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `*(Error: ${errMsg})*`, _retryable: true, _retryText: text }]);
     } finally {
+      clearTimeout(idleTimer);
       setStreamText("");
       if (!chatController?.signal?.aborted) {
         setLoading(false);
@@ -10661,7 +10702,7 @@ function AppMain() {
     } catch (err) {
       if (!isCurrent()) return;
       if (err?.name === "AbortError") { setVocabLoading(false); return; }
-      setVocabError(`Connection error: ${err.message}`);
+      setVocabError(peToolErrText(err));
     }
     setVocabLoading(false);
   };
@@ -10836,7 +10877,7 @@ function AppMain() {
     } catch (err) {
       if (!isCurrent()) return;
       if (err?.name === "AbortError") { setConjLoading(false); return; }
-      setConjError(`Connection error: ${err.message}`);
+      setConjError(peToolErrText(err));
     }
     setConjLoading(false);
   };
