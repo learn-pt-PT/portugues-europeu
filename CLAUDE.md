@@ -59,7 +59,7 @@ A PT-PT accuracy review covers every dataset that holds Portuguese, not a subset
 
 A full Mode 1 audit ran against v3.5.6. Its P2 and P3 findings were fixed in v3.5.7 and its P4 findings in v3.5.8. A full PT-PT accuracy review ran against v3.5.8 (215 findings); they were fixed across v3.5.9 to v3.5.11, and v3.5.12 settled the last unverified onomatopoeia and tightened the cloze grader's Brazilian-form check. Run a fresh audit before major new development.
 
-As of v3.5.8 the repository holds portugues_europeu.html, index.html (only a redirect to the app), README.md, START_PORTUGUES_CHATBOT_NEW.bat (serves on port 8000), CLAUDE.md, .claude/launch.json and 14 avatar JPGs (Man*.jpg, Woman*.jpg, about 20 MB). The app does not reference any JPG: the avatar it shows is embedded in the HTML. The JPGs are kept deliberately as source art (decided in v3.5.8); do not delete them unless asked.
+As of v3.5.12 the repository holds portugues_europeu.html, index.html (only a redirect to the app), README.md, START_PORTUGUES_CHATBOT_NEW.bat (serves on port 8000), CLAUDE.md, .claude/launch.json, .claude/settings.local.json (a single permission rule, Edit(./CLAUDE.md), tracked deliberately; keep secrets out of it because the repository is public) and 14 avatar JPGs (Man*.jpg, Woman*.jpg, about 20 MB). The app does not reference any JPG: the avatar it shows is embedded in the HTML. The JPGs are kept deliberately as source art (decided in v3.5.8); do not delete them unless asked.
 
 The app needs 'unsafe-inline' and caches compiled code in IndexedDB on the shared github.io origin, so script injected on that origin could persist. This is accepted and recorded for awareness only (audit P4-009, v3.5.6).
 
