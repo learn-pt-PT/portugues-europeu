@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.13 -->
+  <!-- version: 3.5.14 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +100,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.13", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.14", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -6361,7 +6361,7 @@ const GrammarSectionsAccordion = React.memo(function GrammarSectionsAccordion({ 
                             <p style={{ fontFamily: "var(--font-mono)", fontSize: Math.max(13, fontSize), fontWeight: 700, color: "var(--color-text-info)", margin: 0 }}>{ex.pt}</p>
                             {speakListPT && (
                               <button
-                                onClick={() => speakListPT(ex.pt.replace(/ \(.*?\)$/, ""))}
+                                onClick={() => speakListPT(ex.pt.replace(/ \((?![^)]*=)[^)]*\)$/, ""))}
                                 aria-label={`Speak: ${ex.pt}`}
                                 style={{ background: "none", border: "none", cursor: "pointer", fontSize: Math.max(13, fontSize - 1), padding: "0 2px", color: "var(--color-text-tertiary)", flexShrink: 0 }}
                               >🔊</button>
@@ -6502,7 +6502,7 @@ const GrammarListTab = React.memo(function GrammarListTab({ fontSize, speakListP
                                               <p style={{ fontFamily: "var(--font-mono)", fontSize: Math.max(13, fontSize), fontWeight: 700, color: "var(--color-text-info)", margin: 0 }}>{ex.pt}</p>
                                               {speakListPT && (
                                                 <button
-                                                  onClick={() => speakListPT(ex.pt.replace(/ \(.*?\)$/, ""))}
+                                                  onClick={() => speakListPT(ex.pt.replace(/ \((?![^)]*=)[^)]*\)$/, ""))}
                                                   aria-label={`Speak: ${ex.pt}`}
                                                   style={{ background: "none", border: "none", cursor: "pointer", fontSize: Math.max(13, fontSize - 1), padding: "0 2px", color: "var(--color-text-tertiary)", flexShrink: 0 }}
                                                 >🔊</button>
@@ -8701,10 +8701,7 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
             <div key={si} style={secWrap}>
               <table style={tbl}><tbody>
                 {sec.items.map((item, ii) => {
-                  const hasMF = item.pt.includes("/a") || item.pt.includes("/o");
-                  const speakText = hasMF
-                    ? item.pt.replace(/^(.*?)(\/a|\/o)\b/, (m, base, suffix) => `${base} ... ${base.slice(0, -1)}${suffix.slice(1)}`)
-                    : item.pt;
+                                    const speakText = item.pt; // v3.5.14: M/F forms ("americano/a", "o/a artista") are expanded by peTtsText in speakListPT
                   return (
                     <React.Fragment key={ii}>
                       <tr style={{ borderBottom: item.example_pt ? "none" : "1px solid var(--color-border-tertiary)" }}>
@@ -8756,10 +8753,7 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
               <div style={{ borderTop: "0.5px solid var(--color-border-tertiary)", padding: "6px 0 8px" }}>
                 <table style={tbl}><tbody>
                   {sec.items.map((item, ii) => {
-                    const hasMF = item.pt.includes("/a") || item.pt.includes("/o");
-                    const speakText = hasMF
-                      ? item.pt.replace(/^(.*?)(\/a|\/o)\b/, (m, base, suffix) => `${base} ... ${base.slice(0, -1)}${suffix.slice(1)}`)
-                      : item.pt;
+                                        const speakText = item.pt; // v3.5.14: M/F forms ("americano/a", "o/a artista") are expanded by peTtsText in speakListPT
                     return (
                       <React.Fragment key={ii}>
                         <tr style={{ borderBottom: item.example_pt ? "none" : "1px solid var(--color-border-tertiary)" }}>
@@ -9082,6 +9076,27 @@ const PE_AUDIO_GAP_MS = 600;
 // v3.5.8: Azure TTS fetch timeouts. Live replies are short; recordings can be many sentences in one request.
 const PE_AZURE_SPEAK_TIMEOUT_MS = 15000;
 const PE_AZURE_RECORD_TIMEOUT_MS = 60000;
+// v3.5.14: silence before each Azure clip, so audio devices that wake up late (Bluetooth, some USB)
+// do not swallow the first consonant of short words.
+const PE_TTS_LEAD_MS = 300;
+// v3.5.14: recently played Azure clips (Blob by voice|rate|text), so replaying a button needs no new request.
+const PE_TTS_CACHE_MAX = 40;
+const peTtsCache = new Map();
+
+// v3.5.14: list text as it should be spoken. The screen keeps the written form; the voice gets words.
+// "vegetariano/a" -> "vegetariano, vegetariana"; "o/a artista" -> "o artista, a artista";
+// "gajo / gaja" -> "gajo, gaja" (a pause, not run together); "de + o = do" -> "de o, do".
+function peTtsText(text) {
+  let t = String(text);
+  const formula = /\s=\s/.test(t);   // contraction formulas: separate each "a + b = c" with a full stop
+  t = t.replace(/\bo\/a\s+(\S+)/g, "o $1, a $1");
+  t = t.replace(/(\p{L}+?)([oa])\/([ao])(?!\p{L})/gu, (m, base, e1, e2) => `${base}${e1}, ${base}${e2}`);
+  t = t.replace(/\s*\(([^)]*\s[+=]\s[^)]*)\)/g, ". $1");
+  t = t.replace(/\s+\+\s+/g, " ").replace(/\s+=\s+/g, ", ");
+  t = t.replace(/([.!?…])\s*\/\s*/g, "$1 ");
+  t = t.replace(/\s+\/\s+/g, formula ? ". " : ", ");
+  return t;
+}
 
 function peAudioDb() {
   return new Promise((resolve, reject) => {
@@ -9164,7 +9179,7 @@ function peSplitSentences(text) {
 async function peSynthesizeSentences(sentences, voiceName, key, region) {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
   const body = sentences.map(esc).join(`<break time='${PE_AUDIO_GAP_MS}ms'/>`);
-  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-PT'><voice name='${voiceName}'>${body}</voice></speak>`;
+  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-PT'><voice name='${voiceName}'><break time='${PE_TTS_LEAD_MS}ms'/>${body}</voice></speak>`;
   const resp = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: { "Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3" },
@@ -10202,27 +10217,35 @@ function AppMain() {
       const ratePercent = Math.round((ttsRateRef.current - 1) * 100) + "%";
       const escaped = text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
       const azureVoiceName = lang.startsWith("en") ? "en-US-JennyNeural" : (selectedVoiceRef.current?.azureVoice || "pt-PT-RaquelNeural");
-      const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang}'><voice name='${azureVoiceName}'><prosody rate='${ratePercent}'>${escaped}</prosody></voice></speak>`;
-      const resp = await fetch(`https://${azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-        method: "POST",
-        headers: {
-          "Ocp-Apim-Subscription-Key": azureKey,
-          "Content-Type": "application/ssml+xml",
-          "X-Microsoft-OutputFormat": "audio-16khz-128kbitrate-mono-mp3",
-        },
-        body: ssml,
-        signal: controller.signal,
-      });
-      if (seq !== azureSeqRef.current) return true; // superseded or stopped while fetching: drop silently
-      if (!resp.ok) {
-        const errText = await resp.text();
-        console.error(`Azure TTS ${resp.status}:`, errText);
-        const hint = resp.status === 401 ? "check the key and region" : resp.status === 429 ? "too many requests" : "see console";
-        setTtsNotice(`Azure voice failed (${resp.status}, ${hint}). Using the device voice.`);
-        return false;
+      const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang}'><voice name='${azureVoiceName}'><prosody rate='${ratePercent}'><break time='${PE_TTS_LEAD_MS}ms'/>${escaped}</prosody></voice></speak>`;
+      const cacheKey = azureVoiceName + "|" + ratePercent + "|" + text; // v3.5.14
+      let blob = peTtsCache.get(cacheKey);
+      if (blob) {
+        peTtsCache.delete(cacheKey); peTtsCache.set(cacheKey, blob); // most recently used last
+      } else {
+        const resp = await fetch(`https://${azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+          method: "POST",
+          headers: {
+            "Ocp-Apim-Subscription-Key": azureKey,
+            "Content-Type": "application/ssml+xml",
+            "X-Microsoft-OutputFormat": "audio-16khz-128kbitrate-mono-mp3",
+          },
+          body: ssml,
+          signal: controller.signal,
+        });
+        if (seq !== azureSeqRef.current) return true; // superseded or stopped while fetching: drop silently
+        if (!resp.ok) {
+          const errText = await resp.text();
+          console.error(`Azure TTS ${resp.status}:`, errText);
+          const hint = resp.status === 401 ? "check the key and region" : resp.status === 429 ? "too many requests" : "see console";
+          setTtsNotice(`Azure voice failed (${resp.status}, ${hint}). Using the device voice.`);
+          return false;
+        }
+        setTtsNotice("");
+        blob = await resp.blob();
+        peTtsCache.set(cacheKey, blob);
+        if (peTtsCache.size > PE_TTS_CACHE_MAX) peTtsCache.delete(peTtsCache.keys().next().value);
       }
-      setTtsNotice("");
-      const blob = await resp.blob();
       if (seq !== azureSeqRef.current) return true;
       if (azureAudioRef.current) { azureAudioRef.current.pause(); azureAudioRef.current = null; }
       if (azureBlobUrlRef.current) { URL.revokeObjectURL(azureBlobUrlRef.current); azureBlobUrlRef.current = null; }
@@ -10365,6 +10388,7 @@ function AppMain() {
   // Shared TTS helper for list tabs. Routes through Azure if key+region set and lang is pt-PT or en-*.
   const speakListPT = useCallback(async (text, lang = "pt-PT") => {
     if (!text) return;
+    if (lang === "pt-PT") text = peTtsText(text); // v3.5.14: slashes, M/F endings and formulas as words
     const isAzureVoice = selectedVoiceRef.current === null || selectedVoiceRef.current?.name?.startsWith("__azure");
     if (azureKey && azureRegion && (lang === "pt-PT" || lang.startsWith("en")) && isAzureVoice) {
       const ok = await speakViaAzure(text, lang);
