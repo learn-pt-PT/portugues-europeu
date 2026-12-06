@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.11 -->
+  <!-- version: 3.5.12 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +100,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.11", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.12", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -2274,7 +2274,6 @@ const ONOMATOPOEIA = [
   { pt: "clonc",      en: "clunk",             example_pt: "Caiu com \"clonc\".",              example_en: "It fell with a \"clunk\".",              formal_pt: "Caiu com ruído metálico surdo.",         formal_en: "It fell with a dull metallic sound.",      tier: 2, category: "impacts" },
   { pt: "pof / paf",  en: "impact / thwack",   example_pt: "\"Pof\", caiu no chão.",          example_en: "\"Thwack\", it hit the floor.",          formal_pt: "Caiu abruptamente.",                     formal_en: "It fell abruptly.",                        tier: 4, category: "impacts" },
   { pt: "bum",        en: "explosion",         example_pt: "\"Bum!\" — a explosão ecoou.",    example_en: "\"Boom!\" — the explosion echoed.",     formal_pt: "Houve uma explosão.",                    formal_en: "There was an explosion.",                  tier: 4, category: "impacts" },
-  { pt: "clangue",    en: "clang",             example_pt: "A panela fez \"clangue\".",        example_en: "The pan went \"clang\".",                formal_pt: "Produziu um som metálico.",              formal_en: "It produced a metallic sound.",            tier: 4, category: "impacts" },
   { pt: "chape",      en: "splash",            example_pt: "Caiu: \"chape\".",                 example_en: "It fell: \"splash\".",                  formal_pt: "Caiu na água com um salpico.",           formal_en: "It fell into the water with a splash.",    tier: 2, category: "impacts" },
   // ── Mechanical & Environmental ──
   { pt: "tic tac",    en: "tick-tock",         example_pt: "O relógio faz \"tic tac\".",       example_en: "The clock goes \"tick-tock\".",          formal_pt: "O relógio marca o tempo.",               formal_en: "The clock keeps time.",                    tier: 1, category: "mechanical" },
@@ -2283,12 +2282,10 @@ const ONOMATOPOEIA = [
   { pt: "bi bi",      en: "beep / honk",       example_pt: "O carro fez \"bi bi\".",           example_en: "The car went \"beep beep\".",            formal_pt: "O carro buzinou.",                       formal_en: "The car honked.",                          tier: 2, category: "mechanical" },
   { pt: "trim trim",  en: "ring (phone)",      example_pt: "O telefone fez \"trim trim\".",    example_en: "The phone went \"ring ring\".",          formal_pt: "O telefone tocou.",                      formal_en: "The phone rang.",                          tier: 2, category: "mechanical" },
   { pt: "ding dong",  en: "ding dong (doorbell)", example_pt: "\"Ding dong\" — a campainha.", example_en: "\"Ding dong\" — the doorbell.",          formal_pt: "A campainha tocou.",                     formal_en: "The doorbell rang.",                       tier: 3, category: "mechanical" },
-  { pt: "plim plim",  en: "drip drip",         example_pt: "Água: \"plim plim\".",              example_en: "Water: \"drip drip\".",                  formal_pt: "A água pingava.",                        formal_en: "The water was dripping.",                  tier: 3, category: "mechanical" },
+  { pt: "plim plim",  en: "clink (coins)",     example_pt: "Moedas no bolso: \"plim plim\".",   example_en: "Coins in the pocket: \"clink clink\".",    formal_pt: "As moedas tilintavam.",                  formal_en: "The coins were clinking.",                  tier: 3, category: "mechanical" },
   { pt: "vuush",      en: "whoosh (wind)",     example_pt: "O vento fez \"vuush\".",            example_en: "The wind went \"whoosh\".",              formal_pt: "O vento soprou com força.",              formal_en: "The wind blew hard.",                      tier: 3, category: "mechanical" },
   // ── Motion & Comic ──
   { pt: "zás",        en: "whoosh / zip",      example_pt: "Passou \"zás\".",                  example_en: "It zipped past.",                        formal_pt: "Passou rapidamente.",                    formal_en: "It passed quickly.",                       tier: 2, category: "motion" },
-  { pt: "boim",       en: "boing",             example_pt: "A mola fez \"boim\".",              example_en: "The spring went \"boing\".",             formal_pt: "A mola saltou.",                         formal_en: "The spring bounced.",                      tier: 3, category: "motion" },
-  { pt: "nhóim",      en: "boing-like bounce", example_pt: "\"Nhóim\" — saltou.",              example_en: "\"Boing\" — it bounced.",                formal_pt: "Saltou elasticamente.",                  formal_en: "It bounced elastically.",                  tier: 4, category: "motion" },
 ];
 
 const ONOMA_CATEGORIES = [
@@ -12675,7 +12672,7 @@ function makeClozeItem(poolEntry) {
 
 // AI grading prompt and response parser (optional mode — requires apiKey)
 async function gradeClozeWithAI(apiKey, sentence, answer, typed, signal) {
-  const prompt = `You are grading a European Portuguese cloze exercise. Judge by European Portuguese (Portugal) norms. Accept another form that is correct in PT-PT in that slot. Mark Brazilian-only forms or spellings as incorrect and say so in the note.\n\nFull sentence: "${sentence}"\nBlank position answer: "${answer}"\nLearner typed: "${typed}"\n\nRespond with ONLY a JSON object with keys:\n  "correct": true or false\n  "note": one short sentence in English explaining any error, or "" if correct\n\nNo markdown, no extra text.`;
+  const prompt = `You are grading a European Portuguese cloze exercise. Judge by European Portuguese (Portugal) norms. Check in this order. (1) Dialect: if the typed word is a Brazilian spelling (for example recepção, fato for facto, econômico, ônibus) or a word or use that is chiefly Brazilian (for example zerar, trem, banheiro, xícara, a gerund where Portugal uses a + infinitive), it is incorrect even if it would fit; the note must say it is Brazilian and give the PT-PT form. (2) Fit: otherwise accept the expected answer or any other form that is correct in PT-PT in that slot and keeps the sentence natural.\n\nFull sentence: "${sentence}"\nBlank position answer: "${answer}"\nLearner typed: "${typed}"\n\nRespond with ONLY a JSON object with keys:\n  "correct": true or false\n  "note": one short sentence in English explaining any error, or "" if correct\n\nNo markdown, no extra text.`;
   const resp = await callToolsModel(apiKey, prompt, 300, signal);
   if (!resp.ok) throw new Error("API " + resp.status);
   const data = await resp.json();

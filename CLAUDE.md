@@ -18,11 +18,11 @@ Since v3.3.17 the block is not `type="text/babel"`, so Babel no longer runs it a
 
 A Content-Security-Policy meta tag limits connect-src to api.anthropic.com, *.tts.speech.microsoft.com and api.github.com. Any new outbound call needs its origin added to connect-src or the browser silently blocks it. Do not widen connect-src without being asked. script-src allows 'self', cdnjs and 'unsafe-inline' (the loader runs the compiled code as an inline script); 'unsafe-eval' was removed in v3.3.17 and is not needed, so do not add it back.
 
-There is no build step and no .jsx source file. If asked to create a .jsx, explain why it would be a pointless duplicate and decline unless I explicitly insist. The file is about 13,100 lines (v3.5.8); do not rewrite or reformat sections you were not asked to touch.
+There is no build step and no .jsx source file. If asked to create a .jsx, explain why it would be a pointless duplicate and decline unless I explicitly insist. The file is about 13,100 lines (v3.5.12); do not rewrite or reformat sections you were not asked to touch.
 
 ## Version management: mandatory
 
-The version is the most important piece of state in the file, and two locations must always match: the HTML comment near the top, `<!-- version: X.Y.Z -->` (line 8 at v3.5.8), and the `version` field of the `APP_META` object in the JSX (`APP_META.version`, line 103 at v3.5.8; it moves when the `<style>` block grows, so grep rather than trust the number). The old instructions called this `const APP_VERSION`; that name does not exist in the file. If the two locations disagree, flag it before doing anything else.
+The version is the most important piece of state in the file, and two locations must always match: the HTML comment near the top, `<!-- version: X.Y.Z -->` (line 8 at v3.5.12), and the `version` field of the `APP_META` object in the JSX (`APP_META.version`, line 103 at v3.5.12; it moves when the `<style>` block grows, so grep rather than trust the number). The old instructions called this `const APP_VERSION`; that name does not exist in the file. If the two locations disagree, flag it before doing anything else.
 
 Default is a PATCH bump of 1 per session, for bug fixes, content additions and minor feature work. A MINOR bump (new feature or section) or MAJOR bump (structural overhaul) must be proposed with a justification, and you must wait for my confirmation.
 
@@ -34,7 +34,7 @@ The filename never changes: edit portugues_europeu.html in place. Git history re
 2. Read the version from both locations and state it to me before doing anything else.
 3. Make only the changes described. Do not refactor, reformat or "improve" code that was not mentioned. Flag anything suspicious you notice, but do not fix it on your own initiative.
 4. Edit the file in place with targeted edits, and bump the version in both locations.
-5. Test in the browser preview (configuration in .claude/launch.json, port 8001 since v3.5.8 so it never attaches to a server the .bat launcher started on 8000) and report what you checked. The preview is its own origin, so it holds no API key or saved data from the 8000 copy.
+5. Test in the browser preview (configuration in .claude/launch.json, port 8001 since v3.5.8 so it never attaches to a server the .bat launcher started on 8000) and report what you checked. The preview is its own origin, so its API keys and saved data (browser localStorage) are separate from the 8000 copy's; keys never live in the HTML.
 6. At the end of the session, use the AUDIT PROMPT skill (Session Close mode) or the GITHUB DESCRIPTIONS skill to produce the commit title and extended description. I commit and push; Claude does not commit or push unless I ask in that session.
 
 Each session starts from the current committed state. A previous session's changes do not authorize further changes in this one.
@@ -57,7 +57,7 @@ A PT-PT accuracy review covers every dataset that holds Portuguese, not a subset
 
 ## Known housekeeping items (do not act on these unless asked)
 
-A full Mode 1 audit ran against v3.5.6. Its P2 and P3 findings were fixed in v3.5.7 and its P4 findings in v3.5.8. Run a fresh audit before major new development.
+A full Mode 1 audit ran against v3.5.6. Its P2 and P3 findings were fixed in v3.5.7 and its P4 findings in v3.5.8. A full PT-PT accuracy review ran against v3.5.8 (215 findings); they were fixed across v3.5.9 to v3.5.11, and v3.5.12 settled the last unverified onomatopoeia and tightened the cloze grader's Brazilian-form check. Run a fresh audit before major new development.
 
 As of v3.5.8 the repository holds portugues_europeu.html, index.html (only a redirect to the app), README.md, START_PORTUGUES_CHATBOT_NEW.bat (serves on port 8000), CLAUDE.md, .claude/launch.json and 14 avatar JPGs (Man*.jpg, Woman*.jpg, about 20 MB). The app does not reference any JPG: the avatar it shows is embedded in the HTML. The JPGs are kept deliberately as source art (decided in v3.5.8); do not delete them unless asked.
 
