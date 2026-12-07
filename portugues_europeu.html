@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.1.0 -->
+  <!-- version: 4.1.1 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.1.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -5784,8 +5784,13 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
     setShowSentence(false);
   }, [deckIdx, deck]);
 
+  // v4.1.1: abort, not stop, and clear the ref first, so the old recognizer's late events are
+  // ignored (see stale() in the start function). With stop(), a late onend could score the next
+  // card, clear the ref of a newly started mic, or leave the session open on iPhone.
   function stopMic() {
-    if (micRef.current) { try { micRef.current.stop(); } catch (_) {} micRef.current = null; }
+    const r = micRef.current;
+    micRef.current = null;
+    try { r?.abort(); } catch (_) {}
     setMicActive(false);
   }
 
@@ -5799,10 +5804,12 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
     stopMic();
     const r = new SR();
     r.lang = "pt-PT"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+    const stale = () => micRef.current !== r; // v4.1.1: ignore events from a stopped or replaced recognizer
     const allAlts = [];
     let displayText = "";
     let gotFinal = false;
     r.onresult = (e) => {
+      if (stale()) return;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) {
           for (let a = 0; a < e.results[i].length; a++) allAlts.push(e.results[i][a].transcript);
@@ -5812,8 +5819,9 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
         }
       }
     };
-    r.onerror = () => { setMicActive(false); micRef.current = null; };
+    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
     r.onend = () => {
+      if (stale()) return;
       setMicActive(false); micRef.current = null;
       if (!allAlts.length) return;
       // Find all valid answers (multiple pairs may share a prompt word)
@@ -5833,7 +5841,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
       setScore(s => ({ correct: s.correct + (correct ? 1 : 0), total: s.total + 1 }));
     };
     micRef.current = r;
-    r.start();
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
     setMicActive(true);
     setHeardText("");
   }
@@ -6058,8 +6066,13 @@ const MinimalPairs = React.memo(function MinimalPairs({
     ).replace(/\s+/g, " ").trim();
   }
 
+  // v4.1.1: abort, not stop, and clear the ref first, so the old recognizer's late events are
+  // ignored (see stale() in the start function). With stop(), a late onend could score the next
+  // card, clear the ref of a newly started mic, or leave the session open on iPhone.
   function stopMic() {
-    if (micRef.current) { try { micRef.current.stop(); } catch (_) {} micRef.current = null; }
+    const r = micRef.current;
+    micRef.current = null;
+    try { r?.abort(); } catch (_) {}
     setMicActive(false);
   }
 
@@ -6075,10 +6088,12 @@ const MinimalPairs = React.memo(function MinimalPairs({
     // like "tem", "pão", "só" — which close too fast with continuous=false.
     // We stop manually after the first final result.
     r.lang = "pt-PT"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+    const stale = () => micRef.current !== r; // v4.1.1: ignore events from a stopped or replaced recognizer
     const allAlts = []; // all transcript alternatives across all final results
     let displayText = "";
     let gotFinal = false;
     r.onresult = (e) => {
+      if (stale()) return;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) {
           for (let a = 0; a < e.results[i].length; a++) {
@@ -6093,8 +6108,9 @@ const MinimalPairs = React.memo(function MinimalPairs({
         }
       }
     };
-    r.onerror = () => { setMicActive(false); micRef.current = null; };
+    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
     r.onend = () => {
+      if (stale()) return;
       setMicActive(false); micRef.current = null;
       if (!allAlts.length) return;
       // Check all alternatives against both pair words
@@ -6121,7 +6137,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
       }
     };
     micRef.current = r;
-    r.start();
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
     setMicActive(true);
     setHeardText("");
   }
@@ -7680,8 +7696,13 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
   }, [category, cardinalRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
+  // v4.1.1: abort, not stop, and clear the ref first, so the old recognizer's late events are
+  // ignored (see stale() in the start function). With stop(), a late onend could score the next
+  // card, clear the ref of a newly started mic, or leave the session open on iPhone.
   function stopMic() {
-    if (micRef.current) { try { micRef.current.stop(); } catch (_) {} micRef.current = null; }
+    const r = micRef.current;
+    micRef.current = null;
+    try { r?.abort(); } catch (_) {}
     setMicActive(false);
   }
 
@@ -7697,10 +7718,12 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
     // like "mil" that close too fast with continuous=false.
     // We stop manually after the first final result arrives.
     r.lang = lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+    const stale = () => micRef.current !== r; // v4.1.1: ignore events from a stopped or replaced recognizer
     const alts = [];
     let displayText = "";
     let gotFinal = false;
     r.onresult = (e) => {
+      if (stale()) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) {
@@ -7720,13 +7743,14 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
       }
       setTranscript((displayText + (interim ? " " + interim : "")).trim());
     };
-    r.onerror = () => { setMicActive(false); micRef.current = null; };
+    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
     r.onend   = () => {
+      if (stale()) return;
       setMicActive(false); micRef.current = null;
       if (alts.length > 0) evaluateMic(alts, displayText.trim());
     };
     micRef.current = r;
-    r.start();
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
     setMicActive(true);
     setTranscript("");
   }
@@ -8350,8 +8374,13 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
     stopMic();
   }
 
+  // v4.1.1: abort, not stop, and clear the ref first, so the old recognizer's late events are
+  // ignored (see stale() in the start function). With stop(), a late onend could score the next
+  // card, clear the ref of a newly started mic, or leave the session open on iPhone.
   function stopMic() {
-    if (micRef.current) { try { micRef.current.stop(); } catch (_) {} micRef.current = null; }
+    const r = micRef.current;
+    micRef.current = null;
+    try { r?.abort(); } catch (_) {}
     setMicActive(false);
   }
 
@@ -8395,8 +8424,10 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
     stopMic();
     const r = new SR();
     r.lang = card.micLang; r.continuous = false; r.interimResults = true; r.maxAlternatives = 5;
+    const stale = () => micRef.current !== r; // v4.1.1: ignore events from a stopped or replaced recognizer
     const allAlts = [];
     r.onresult = (e) => {
+      if (stale()) return;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
         if (e.results[i].isFinal) {
@@ -8408,8 +8439,9 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
         }
       }
     };
-    r.onerror = () => { setMicActive(false); micRef.current = null; };
+    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
     r.onend = () => {
+      if (stale()) return;
       setMicActive(false); micRef.current = null;
       if (!allAlts.length) return;
       let matched = false;
@@ -8433,7 +8465,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
       }
     };
     micRef.current = r;
-    r.start();
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
     setMicActive(true);
     setHeardText("");
   }
