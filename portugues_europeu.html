@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.2.2 -->
+  <!-- version: 4.2.3 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.2.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.2.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -6457,11 +6457,16 @@ const MinimalPairs = React.memo(function MinimalPairs({
     setQuizTarget(null);
     setQuizResult(null);
     setHeardText(""); setMicNotice("");
+    return arr;
   };
   const startQuiz = () => {
-    shuffle();
-    newQuizVoice();
-    setQuizTarget(Math.random() < 0.5 ? "a" : "b");
+    const order = shuffle();
+    const voice = pickRandom(PE_PAIR_VOICES.filter(v => v !== quizVoice));
+    const target = Math.random() < 0.5 ? "a" : "b";
+    setQuizVoice(voice);
+    setQuizTarget(target);
+    // v4.2.3: speak the dealt card from this tap; state has not updated yet, so use the new values.
+    speakListPT(MINIMAL_PAIRS[order[0]][target].word, "pt-PT", rotating ? voice : undefined);
     setQuizResult(null);
     setHeardText(""); setMicNotice("");
   };
@@ -7625,8 +7630,8 @@ const ChipCarvingTab = React.memo(function ChipCarvingTab({ fontSize, speakListP
                     </div>
 
                     {/* PT term + referent */}
-                    <div style={{ flex: "0 0 38%", minWidth: 0 }}>
-                      <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize, color: "var(--color-text-info)", wordBreak: "break-word", display: "flex", alignItems: "center", gap: 4 }}>
+                    <div style={{ flex: "0 0 38%" }}>{/* v4.2.3: no minWidth 0, so a long word widens the column instead of splitting */}
+                      <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize, color: "var(--color-text-info)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
                         <span style={chipGenderTint(item.pt)}>{item.pt}</span>
                         {item.pos === "verb" && onConjugate && (
                           <button
@@ -12815,7 +12820,7 @@ function AppMain() {
                   <button key={id} style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: verbRefTab === id ? 600 : 400, padding: "7px 12px", border: "none", borderBottom: verbRefTab === id ? "2px solid var(--color-accent-blue)" : "2px solid transparent", background: "transparent", color: verbRefTab === id ? "var(--color-accent-blue)" : "var(--color-text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", marginBottom: -1, transition: "color 0.15s" }} onClick={() => { setVerbRefTab(id); setSelectedVerb(null); }}>{VERB_REF_LABELS[id]}</button>
                 ))}
               </div>
-              <p style={{ margin: "0 0 10px 0", fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-secondary)", fontStyle: "italic" }}>{showCommonFirst ? "Common verbs first (Common words first is on), then the rest; each group in alphabetical order." : "All lists are presented in alphabetical order."}</p>
+              <p style={{ margin: "0 0 10px 0", fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-secondary)", fontStyle: "italic" }}>{verbRefTab === "semi" ? (showCommonFirst ? "Common verbs first (Common words first is on), then the rest; each group keeps the pattern grouping." : "Grouped by pattern, not alphabetically.") : (showCommonFirst ? "Common verbs first (Common words first is on), then the rest; each group in alphabetical order." : "Listed in alphabetical order.")}</p>
               {!selectedVerb ? (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                   {verbRefList.map((v, i) => (
