@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.0.0 -->
+  <!-- version: 4.0.1 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.0.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.0.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -115,24 +115,30 @@ const APP_META = {
   file: "portugues_europeu.html",
 };
 
+// v4.0.1: grouped by purpose instead of A–Z. Order within LIST_TABS is display order; `group` is a LIST_GROUPS id.
+const LIST_GROUPS = [
+  { id: "practice", label: "Practice" },
+  { id: "vocab", label: "Vocabulary" },
+  { id: "grammar", label: "Grammar and sound" },
+];
 const LIST_TABS = [
-  { id: "cognates", label: "Cognates" },
-  { id: "chipcarving", label: "Chip Carving" },
-  { id: "cloze", label: "Cloze" },
-  { id: "dictation", label: "Dictation" },
-  { id: "grammar", label: "Grammar" },
-  { id: "idioms", label: "Idioms" },
-  { id: "media", label: "Media" },
-  { id: "numbers", label: "Numbers" },
-  { id: "onomatopoeia", label: "Onomatopoeia" },
-  { id: "opposites", label: "Opposites" },
-  { id: "pairs", label: "Min. Pairs" },
-  { id: "phrases", label: "Phrases" },
-  { id: "sounds", label: "Pronunciation" },
-  { id: "slang", label: "Slang" },
-  { id: "verbquiz", label: "Verb Quiz" },
-  { id: "verbref", label: "Verb List" },
-  { id: "wordorder", label: "Word Order" },
+  { id: "verbquiz", label: "Verb Quiz", group: "practice", blurb: "Conjugation drills" },
+  { id: "cloze", label: "Cloze", group: "practice", blurb: "Fill the gap in a sentence" },
+  { id: "dictation", label: "Dictation", group: "practice", blurb: "Hear it, then write it" },
+  { id: "wordorder", label: "Word Order", group: "practice", blurb: "Put the words in order" },
+  { id: "pairs", label: "Min. Pairs", group: "practice", blurb: "Tell similar sounds apart" },
+  { id: "phrases", label: "Phrases", group: "vocab", blurb: "Everyday expressions" },
+  { id: "idioms", label: "Idioms", group: "vocab", blurb: "Expressions and their meaning" },
+  { id: "slang", label: "Slang", group: "vocab", blurb: "Informal speech" },
+  { id: "cognates", label: "Cognates", group: "vocab", blurb: "Words close to English" },
+  { id: "opposites", label: "Opposites", group: "vocab", blurb: "Word pairs with opposite meanings" },
+  { id: "numbers", label: "Numbers", group: "vocab", blurb: "Numbers, days, months and time" },
+  { id: "onomatopoeia", label: "Onomatopoeia", group: "vocab", blurb: "Sound words" },
+  { id: "chipcarving", label: "Chip Carving", group: "vocab", blurb: "Tools and carving terms" },
+  { id: "media", label: "Media", group: "vocab", blurb: "TV, radio, podcasts and more" },
+  { id: "grammar", label: "Grammar", group: "grammar", blurb: "Rules with examples" },
+  { id: "verbref", label: "Verb List", group: "grammar", blurb: "Verbs by conjugation type" },
+  { id: "sounds", label: "Pronunciation", group: "grammar", blurb: "Letters, sounds and IPA" },
 ];
 
 const VERB_REF_TABS = ["irregular", "semi", "ar", "erir"];
@@ -3367,6 +3373,26 @@ const PE_CHAT_IDLE_MS = 60000;
 const PE_TOOLS_TIMEOUT_TEXT = "Request timed out — try again.";
 // Error text for a failed tool request: the timeout wording, otherwise the connection error.
 function peToolErrText(err) { return err?.name === "TimeoutError" ? PE_TOOLS_TIMEOUT_TEXT : `Connection error: ${err?.message || err}`; }
+// v4.0.1: plain-language text for a failed chat request, instead of the raw JSON error body.
+// `status` is the HTTP status (0 for an error event inside the stream); `body` is the response text or an error object.
+function peApiErrText(status, body) {
+  let type = "", message = "";
+  try {
+    const e = typeof body === "string" ? (body ? JSON.parse(body) : {}) : (body || {});
+    const err = e.error || e;
+    type = err.type || ""; message = err.message || "";
+  } catch { message = String(body || "").slice(0, 120); }
+  if (status === 401 || type === "authentication_error") return "Your Anthropic API key was not accepted. Check it in Settings: it should start with sk-ant- and have no spaces.";
+  if (/credit balance/i.test(message)) return "Your Anthropic account has run out of credit. Add credit in the Anthropic Console (Plans & Billing), then try again.";
+  if (status === 403 || type === "permission_error") return "This API key is not allowed to make this request. Check the key's permissions in the Anthropic Console.";
+  if (status === 404 || type === "not_found_error") return "The chat model was not found. The app may need updating.";
+  if (status === 413 || type === "request_too_large") return "This conversation is too long to send. Clear the chat and start again.";
+  if (status === 429 || type === "rate_limit_error") return "Rate limit reached — wait a moment and try again.";
+  if (status === 529 || type === "overloaded_error") return "Anthropic's servers are busy right now. Wait a moment and try again.";
+  if (status >= 500 || type === "api_error") return "Anthropic's servers had a problem answering. Try again in a moment.";
+  if (status === 400 || type === "invalid_request_error") return `The request was refused${message ? ": " + message : "."}`;
+  return message ? `Something went wrong: ${message}` : `Something went wrong (HTTP ${status}). Try again.`;
+}
 // One-shot, non-streaming request to TOOLS_MODEL with a single user prompt. Returns the fetch Response.
 // The timer is not cleared when the headers arrive, so it also covers reading the body (resp.json());
 // firing after the body has been read does nothing.
@@ -9676,7 +9702,8 @@ const HELP_SECTIONS = [
     <p><b>Verb Quiz</b> (in ☰ Lists): choose a verb, or a random or random irregular one, and press Start Quiz. The tenses tested follow your level. Answers must be exact, accents included; a wrong answer shows the correct form and lets you retry without accents for partial credit.</p>
   </>) },
   { id: "lists", group: "Reference and drills", title: "The Lists tab: what each list holds", body: () => (<>
-    <p>Choose a list from the row of names. In most lists, <b>🔍</b> searches the list, <b>Expand all / Collapse all</b> open or close every section, and <b>▶</b> or 🔊 beside an item reads it aloud in European Portuguese.</p>
+    <p>Lists are grouped by purpose: <b>Practice</b> (the drills), <b>Vocabulary</b>, and <b>Grammar and sound</b>. On a wider screen, choose a list from the row of names. On a phone, Lists opens on a page of cards: tap one to open it, swipe the row at the top to move between lists in the same group, and press <b>‹</b> (or Lists again) to return to the cards.</p>
+    <p>In most lists, <b>🔍</b> searches the list, <b>Expand all / Collapse all</b> open or close every section, and <b>▶</b> or 🔊 beside an item reads it aloud in European Portuguese.</p>
     <p><b>Cognates</b>: English endings that convert to Portuguese (-tion → -ção), plus false friends. <b>Chip Carving</b>: carving vocabulary by category. <b>Grammar</b>: short guides to the topics learners find hardest. <b>Idioms</b>: idioms with literal and real meanings, filterable by how common and how rude they are. <b>Phrases</b>: everyday phrases by situation. <b>Slang</b>: street language for recognising, not necessarily using; items marked context can offend.</p>
     <p><b>Media</b>: Portuguese TV, radio, podcasts, books and channels for real listening. <b>Numbers</b>: numbers, days, months, dates and time. <b>Onomatopoeia</b>: sounds as the Portuguese spell them. <b>Opposites</b>: word pairs by theme. <b>Pronunciation</b>: how letters and sounds are said, by letter or by IPA symbol.</p>
     <p>The drill lists (Cloze, Dictation, Min. Pairs, Verb Quiz, Word Order) are explained in “Drills and quizzes”. Hide lists you don’t use in ⚙ Settings under List tabs.</p>
@@ -9975,6 +10002,10 @@ function AppMain() {
   const [headerCollapsed, setHeaderCollapsed] = useState(() => ls("pe_header_collapsed", false) === true); // collapsible header
   const [activePanel, setActivePanel] = useState(null);
   const [listTab, setListTab] = useState("cognates");
+  // v4.0.1: phones open Lists on a landing grid of group cards; picking a card shows that list
+  // with a single scrolling row of its group's tabs. Wider screens ignore listHome.
+  const [listHome, setListHome] = useState(true);
+  const listTabRowRef = useRef(null);
   const [hiddenListTabs, setHiddenListTabs] = useState(() => new Set(ls("pe_hidden_list_tabs", [])));
   const [listFilter, setListFilter] = useState("");
   const [baseFontSize, setBaseFontSize] = useState(() => ls("pe_fontsize", 16));
@@ -10128,6 +10159,11 @@ function AppMain() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [moreOpen, focusSheetOpen]);
+  // v4.0.1: keep the open list's tab visible in the phone's scrolling tab row.
+  useEffect(() => {
+    if (!isNarrow || listHome || activePanel !== "lists") return;
+    listTabRowRef.current?.querySelector('[data-active="1"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [isNarrow, listHome, activePanel, listTab]);
   const [ttsRate, setTtsRate] = useState(() => ls("pe_tts_rate", 1.0));
   const ttsRateRef = useRef(ttsRate);
   const [voices, setVoices] = useState([]);
@@ -10578,6 +10614,7 @@ function AppMain() {
     // If we exit early (no text, or already loading), ensure enviarStopRef
     // is cleared so future onend events are not silently suppressed.
     if (!rawText.trim() || loading) { enviarStopRef.current = false; return; }
+    if (!apiKey) { enviarStopRef.current = false; return; } // v4.0.1: no key, nothing to send to; the text stays in the box
     const userMsg = { id: nextMsgId(), role: "user", content: text };
 
     // Build clean strictly-alternating API history
@@ -10645,9 +10682,7 @@ function AppMain() {
       });
       if (!resp.ok) {
         const errText = await resp.text().catch(() => "");
-        const msg = resp.status === 429
-          ? "*(Rate limit reached — wait a moment and try again.)*"
-          : `*(HTTP ${resp.status} error${errText ? ": " + errText.slice(0, 120) : ""})*`;
+        const msg = `(${peApiErrText(resp.status, errText)})`; // v4.0.1: plain language, not raw JSON
         setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: msg, _retryable: true, _retryText: text }]);
         return;
       }
@@ -10680,16 +10715,16 @@ function AppMain() {
             if (ev.delta?.stop_reason) stopReason = ev.delta.stop_reason;
             if (ev.usage && usage) usage.output_tokens = ev.usage.output_tokens ?? usage.output_tokens;
           } else if (ev.type === "error") {
-            streamError = ev.error?.message || "stream error";
+            streamError = peApiErrText(0, ev); // v4.0.1: plain language
           }
         }
       }
       if (stopReason === "refusal") {
         // v3.5.1: the 5.5 models can decline a request (HTTP 200, stop_reason "refusal"); say so plainly.
-        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: "*(Claude declined to answer this request. Try rephrasing it.)*", _retryable: true, _retryText: text }]);
+        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: "(Claude declined to answer this request. Try rephrasing it.)", _retryable: true, _retryText: text }]);
         if (usage) setLastUsage(usage);
       } else if (streamError && !replyText) {
-        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `*(API error: ${streamError})*`, _retryable: true, _retryText: text }]);
+        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `(${streamError})`, _retryable: true, _retryText: text }]);
       } else {
         let reply = replyText || "Desculpa, não percebi. Podes repetir?";
         // v3.5.2: a reply cut short used to look finished. Say so when it hit the length limit or the stream broke.
@@ -10701,7 +10736,7 @@ function AppMain() {
     } catch (err) {
       if (err?.name === "AbortError" && timedOut) {
         // P3-003: our idle timer, not the user. Any partial reply is dropped; Retry resends the message.
-        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: "*(No response for 60 seconds — the connection may have dropped. Try again.)*", _retryable: true, _retryText: text }]);
+        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: "(No response for 60 seconds — the connection may have dropped. Try again.)", _retryable: true, _retryText: text }]);
         setLoading(false);
         setTimeout(() => inputRef.current?.focus(), 50);
         return;
@@ -10709,8 +10744,9 @@ function AppMain() {
       if (err?.name === "AbortError") { setLoading(false); return; }
       // Safe to return here: finally checks chatController?.signal?.aborted,
       // which is true after abort(), so setLoading(false) won't be called twice.
-      const errMsg = err?.message || String(err);
-      setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `*(Error: ${errMsg})*`, _retryable: true, _retryText: text }]);
+      // v4.0.1: a fetch that never reached the server throws a TypeError ("Failed to fetch" / "Load failed").
+      const errMsg = err instanceof TypeError && /fetch|load failed|network/i.test(err.message || "") ? "Could not reach Anthropic. Check your internet connection and try again." : `Error: ${err?.message || String(err)}`;
+      setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: `(${errMsg})`, _retryable: true, _retryText: text }]);
     } finally {
       clearTimeout(idleTimer);
       setStreamText("");
@@ -11843,8 +11879,11 @@ function AppMain() {
             <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "0 0 8px", fontStyle: "italic" }}>
               Tap a tab to hide or show it in the Lists panel. At least one tab must remain visible.
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-              {LIST_TABS.map(t => {
+            {/* v4.0.1: same groups as the Lists panel */}
+            {LIST_GROUPS.map(g => (
+            <div key={g.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5, marginBottom: 6 }}>
+              <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-tertiary)", minWidth: 120 }}>{g.label}</span>
+              {LIST_TABS.filter(t => t.group === g.id).map(t => {
                 const hidden = hiddenListTabs.has(t.id);
                 const isLast = !hidden && LIST_TABS.filter(x => !hiddenListTabs.has(x.id)).length === 1;
                 return (
@@ -11875,6 +11914,7 @@ function AppMain() {
                 );
               })}
             </div>
+            ))}
             {hiddenListTabs.size > 0 && (
               <button style={{ ...toolBtn(false, fontSize), marginTop: 8, fontSize: Math.max(11, fontSize - 2), color: "var(--color-accent-blue)" }}
                 onClick={() => { setHiddenListTabs(new Set()); lsSet("pe_hidden_list_tabs", []); }}>
@@ -11903,15 +11943,60 @@ function AppMain() {
         if (visibleListTabs.length > 0 && !visibleListTabs.find(t => t.id === listTab)) {
           setListTab(visibleListTabs[0].id);
         }
+        // v4.0.1: tabs grouped by purpose (LIST_GROUPS); a group whose tabs are all hidden is left out.
+        const visibleGroups = LIST_GROUPS.map(g => ({ ...g, tabs: visibleListTabs.filter(t => t.group === g.id) })).filter(g => g.tabs.length > 0);
+        const groupLabelStyle = { fontSize: 10, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-tertiary)", fontFamily: "var(--font-sans)", whiteSpace: "nowrap" };
+        const listTabBtn = (t) => (
+          <button key={t.id} data-active={listTab === t.id ? "1" : undefined} aria-current={listTab === t.id ? "page" : undefined}
+            style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: listTab === t.id ? 600 : 400, padding: isNarrow ? "11px 11px" : "8px 11px", border: "none", borderBottom: listTab === t.id ? "2px solid var(--color-accent-blue)" : "2px solid transparent", background: "transparent", color: listTab === t.id ? "var(--color-accent-blue)" : "var(--color-text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", letterSpacing: "0.01em", whiteSpace: "nowrap", marginBottom: -1, flexShrink: 0, transition: "color 0.15s, border-color 0.15s" }}
+            onClick={() => setListTab(t.id)}>{t.label}</button>
+        );
+        if (isNarrow && listHome) {
+          // Phone landing: one card per list, under its group heading.
+          return (
+            <div style={{ flex: 1, overflowY: "auto", padding: "12px 14px 20px", background: "var(--color-background-primary)" }}>
+              {visibleGroups.map(g => (
+                <section key={g.id} aria-label={g.label} style={{ marginBottom: 18 }}>
+                  <h2 style={{ ...groupLabelStyle, fontSize: 11, margin: "0 2px 8px" }}>{g.label}</h2>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+                    {g.tabs.map(t => (
+                      <button key={t.id} onClick={() => { setListTab(t.id); setListHome(false); }}
+                        style={{ textAlign: "left", minHeight: 64, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", flexDirection: "column", gap: 3 }}>
+                        <span style={{ fontSize: 15, fontWeight: 600, color: "var(--color-text-primary)" }}>{t.label}</span>
+                        <span style={{ fontSize: 12, lineHeight: 1.35, color: "var(--color-text-tertiary)" }}>{t.blurb}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          );
+        }
+        const curGroup = visibleGroups.find(g => g.tabs.some(t => t.id === listTab)) || visibleGroups[0];
         return (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ padding: "0 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", gap: 0, flexWrap: "wrap", background: "var(--color-background-primary)", flexShrink: 0 }}>
-            {visibleListTabs.map(t => (
-              <button key={t.id}
-                style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: listTab === t.id ? 600 : 400, padding: "8px 11px", border: "none", borderBottom: listTab === t.id ? "2px solid var(--color-accent-blue)" : "2px solid transparent", background: "transparent", color: listTab === t.id ? "var(--color-accent-blue)" : "var(--color-text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", letterSpacing: "0.01em", whiteSpace: "nowrap", marginBottom: -1, transition: "color 0.15s, border-color 0.15s" }}
-                onClick={() => setListTab(t.id)}>{t.label}</button>
-            ))}
-          </div>
+          {isNarrow ? (
+            // Phone: back to the landing grid, then one horizontally scrolling row of this group's tabs.
+            <div style={{ display: "flex", alignItems: "stretch", borderBottom: "1px solid var(--color-border-tertiary)", background: "var(--color-background-primary)", flexShrink: 0 }}>
+              <button onClick={() => setListHome(true)} aria-label="All lists"
+                style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 10px 0 12px", border: "none", borderRight: "1px solid var(--color-border-tertiary)", background: "transparent", color: "var(--color-accent-blue)", cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 600 }}>
+                <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>‹</span>{curGroup?.label}
+              </button>
+              <div ref={listTabRowRef} role="navigation" aria-label={`${curGroup?.label || "List"} tabs`}
+                style={{ flex: 1, minWidth: 0, display: "flex", overflowX: "auto", scrollbarWidth: "none", padding: "0 6px" }}>
+                {curGroup?.tabs.map(listTabBtn)}
+              </div>
+            </div>
+          ) : (
+            <div style={{ padding: "0 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", columnGap: 18, flexWrap: "wrap", background: "var(--color-background-primary)", flexShrink: 0 }}>
+              {visibleGroups.map(g => (
+                <div key={g.id} role="group" aria-label={g.label} style={{ display: "flex", alignItems: "center", flexWrap: "wrap" }}>
+                  <span style={{ ...groupLabelStyle, padding: "0 6px 0 0" }}>{g.label}</span>
+                  {g.tabs.map(listTabBtn)}
+                </div>
+              ))}
+            </div>
+          )}
           {/* Filter bar — shown for searchable list tabs */}
           {["phrases","idioms","slang","cognates","numbers","media","opposites","onomatopoeia"].includes(listTab) && (
             <div style={{ padding: "6px 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", alignItems: "center", gap: 8, background: "var(--color-background-secondary)", flexShrink: 0 }}>
@@ -12401,6 +12486,7 @@ function AppMain() {
                     setVerbQuizLaunch({ verb: conjugation.infinitive, en: conjugation.meaning });
                     setActivePanel("lists");
                     setListTab("verbquiz");
+                    setListHome(false);
                   }}>
                   Quiz this verb
                 </button>
@@ -12696,6 +12782,52 @@ function AppMain() {
             </button>
           </div>
         )}
+        {/* Starting screen for an empty chat (v4.0.1) */}
+        {messages.length === 0 && !loading && (() => {
+          const verbEn = (ALL_VERBS_MAP.get(verbOfSession) || "").split(/[;,](?![^(]*\))/)[0].trim(); // first sense; commas inside brackets do not split
+          const starters = [
+            { pt: "Olá! Como estás?", en: "Hi! How are you?" },
+            { pt: "Pergunta-me sobre o meu dia.", en: "Ask me about my day." },
+            { pt: `Faz-me perguntas com o verbo ${verbOfSession}.`, en: `Ask me questions using ${verbOfSession}.` },
+            { pt: "Vamos fingir que estamos num café em Lisboa.", en: "Let's pretend we're in a café in Lisbon." },
+          ];
+          return (
+            <div style={{ margin: "auto 0", width: "100%", maxWidth: 560, alignSelf: "center", display: "flex", flexDirection: "column", gap: 14, padding: isNarrow ? "8px 0" : "12px 0" }}>
+              <div style={{ paddingRight: companionOpen && isNarrow ? 92 : 0 }}>
+                <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: Math.max(20, fontSize + 6), color: "var(--color-text-primary)", margin: 0 }}>Olá! Vamos conversar.</h2>
+                <p style={{ fontSize: Math.max(13, fontSize - 1), color: "var(--color-text-secondary)", margin: "6px 0 0", lineHeight: 1.5 }}>
+                  Your partner speaks European Portuguese at level {level}. Write or speak in Portuguese; English is fine when you're stuck.
+                </p>
+              </div>
+              <p style={{ fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)", margin: 0 }}>
+                Focus verb: <b style={{ color: IRREGULAR_VERBS_SET.has(verbOfSession) ? "var(--color-accent-maroon)" : "var(--color-accent-blue)" }}>{verbOfSession}</b>
+                {verbEn && <>, {verbEn}</>} — your partner will use it a few times.{" "}
+                {isNarrow && <button onClick={() => setFocusSheetOpen(true)} style={{ border: "none", background: "none", padding: 0, color: "var(--color-accent-blue)", cursor: "pointer", fontSize: "inherit", fontFamily: "inherit", textDecoration: "underline" }}>Change</button>}
+              </p>
+              {!apiKey && (
+                <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px", borderRadius: 12, background: "var(--color-background-warning)", border: "1px solid var(--color-border-tertiary)" }}>
+                  <span style={{ fontSize: Math.max(13, fontSize - 1), color: "var(--color-text-warning)", lineHeight: 1.5 }}>
+                    <b>Set up first.</b> The conversation partner needs your own Anthropic API key. It is stored only in this browser.
+                  </span>
+                  <button onClick={() => { setMoreOpen(false); setActivePanel("settings"); }}
+                    style={{ alignSelf: "flex-start", padding: "8px 16px", borderRadius: 10, border: "none", background: "var(--color-accent-blue)", color: "#fff", fontWeight: 600, fontSize: Math.max(13, fontSize - 1), cursor: "pointer", fontFamily: "var(--font-sans)" }}>
+                    Set up API key
+                  </button>
+                </div>
+              )}
+              <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 8 }} aria-label="Starter prompts" role="group">
+                {starters.map(st => (
+                  <button key={st.pt} disabled={!apiKey} onClick={() => sendMessage(st.pt)}
+                    title={apiKey ? "Send this message" : "Set up your API key first"}
+                    style={{ textAlign: "left", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", cursor: apiKey ? "pointer" : "not-allowed", opacity: apiKey ? 1 : 0.55, fontFamily: "var(--font-sans)", display: "flex", flexDirection: "column", gap: 2 }}>
+                    <span style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 600, color: "var(--color-text-primary)" }}>{st.pt}</span>
+                    <span style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }}>{st.en}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
         {messages.map((m, i) => (
           <MessageBubble key={m.id} m={m} fontSize={fontSize} ttsSupported={ttsSupported} speak={speak} showTranslation={showTranslation} onRetry={sendMessage} onSaveAudio={saveAudio} audioBusy={audioBusyId === m.id} />
         ))}
@@ -12706,7 +12838,7 @@ function AppMain() {
       {/* Footer */}
       {(activePanel !== "lists" && activePanel !== "verblookup" && activePanel !== "vocab" && activePanel !== "listening" && activePanel !== "settings") && (
       <div style={{ padding: isNarrow ? "8px 10px" : "10px 16px", borderTop: "1px solid var(--color-border-tertiary)", display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
-        {!apiKey && (
+        {!apiKey && messages.length > 0 && (
           <div style={{ padding: "6px 10px", background: "var(--color-background-warning)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-warning)" }}>
             ⚠ No API key — open <strong>{isNarrow ? "More → ⚙ Settings" : "⚙ Settings"}</strong> and paste your Anthropic key to start chatting.
           </div>
@@ -12805,9 +12937,9 @@ function AppMain() {
                 el.style.height = Math.min(el.scrollHeight, 120) + "px";
               }}
               onKeyDown={handleKey} />
-            <button style={{ padding: "8px 18px", fontSize: Math.max(12, fontSize - 2), borderRadius: 10, border: "none", background: loading || (!input.trim() && !listening) ? "var(--color-background-secondary)" : "var(--color-accent-blue)", color: loading || (!input.trim() && !listening) ? "var(--color-text-tertiary)" : "#fff", cursor: loading || (!input.trim() && !listening) ? "default" : "pointer", fontWeight: 600, letterSpacing: "0.04em", transition: "background 0.15s", ...(isNarrow ? { width: 44, height: 44, padding: 0, borderRadius: 22, flexShrink: 0, alignSelf: "flex-end", display: "flex", alignItems: "center", justifyContent: "center" } : {}) }}
+            <button style={{ padding: "8px 18px", fontSize: Math.max(12, fontSize - 2), borderRadius: 10, border: "none", background: loading || !apiKey || (!input.trim() && !listening) ? "var(--color-background-secondary)" : "var(--color-accent-blue)", color: loading || !apiKey || (!input.trim() && !listening) ? "var(--color-text-tertiary)" : "#fff", cursor: loading || !apiKey || (!input.trim() && !listening) ? "default" : "pointer", fontWeight: 600, letterSpacing: "0.04em", transition: "background 0.15s", ...(isNarrow ? { width: 44, height: 44, padding: 0, borderRadius: 22, flexShrink: 0, alignSelf: "flex-end", display: "flex", alignItems: "center", justifyContent: "center" } : {}) }}
               aria-label="Send message"
-              onClick={() => sendMessage()} disabled={loading || (!input.trim() && !listening)}>
+              onClick={() => sendMessage()} disabled={loading || !apiKey || (!input.trim() && !listening)}>
               {isNarrow
                 ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></svg>
                 : "Enviar"}
@@ -12828,7 +12960,7 @@ function AppMain() {
         const moreActive = moreOpen || activePanel === "settings" || activePanel === "vocab";
         const tabs = [
           { key: "chat", label: "Chat", icon: "chat", active: activePanel === null && !moreOpen, go: () => { setMoreOpen(false); setActivePanel(null); } },
-          { key: "lists", label: "Lists", icon: "lists", active: activePanel === "lists" && !moreOpen, go: () => { setMoreOpen(false); setActivePanel("lists"); } },
+          { key: "lists", label: "Lists", icon: "lists", active: activePanel === "lists" && !moreOpen, go: () => { if (activePanel === "lists" && !moreOpen) setListHome(true); setMoreOpen(false); setActivePanel("lists"); } }, // v4.0.1: tapping Lists again returns to the landing grid
           { key: "verblookup", label: "Conjugator", icon: "verbs", active: activePanel === "verblookup" && !moreOpen, go: () => { setMoreOpen(false); setActivePanel("verblookup"); } },
           { key: "listening", label: "Listening", icon: "listening", active: activePanel === "listening" && !moreOpen, go: () => { setMoreOpen(false); setActivePanel("listening"); } },
           { key: "more", label: "More", icon: "more", active: moreActive, go: () => setMoreOpen(o => !o) },
