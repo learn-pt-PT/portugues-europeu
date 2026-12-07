@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.0.1 -->
+  <!-- version: 4.1.0 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -86,7 +86,7 @@ const { useState, useRef, useEffect, useMemo, useCallback } = React;
 // Apple's WebKit SpeechRecognition backed by SFSpeechRecognizer. That engine
 // drops the speech segment before each pause in continuous mode (Apple FB15290642),
 
-const LEVELS = ["A1", "A2", "B1", "B2+"];
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]; // v4.1.0: the six CEFR levels (QECR), replacing "B2+"
 const CORRECTION_MODES = [
   { id: "end", label: "Correct at end" },
   { id: "onrequest", label: "Only if asked" },
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.0.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -2087,9 +2087,11 @@ const SH_VOCAB_EN = {
 function buildVocabPrompt(word, pos, level, bookQuote) {
   const levelDesc = {
     "A1": "very simple sentences, present tense only, with full English translation",
-    "A2": "simple sentences and common tenses, with English translation",
-    "B1": "natural sentences and varied tenses, with English translation",
-    "B2+": "natural colloquial European Portuguese, with English translation",
+    "A2": "simple sentences using the present, pretérito perfeito simples or imperfeito, with English translation",
+    "B1": "natural sentences and varied tenses (including the future, conditional and present subjunctive), with English translation",
+    "B2": "natural colloquial European Portuguese, any common tense including the imperfect and future subjunctive, with English translation",
+    "C1": "rich, idiomatic European Portuguese with complex sentences, with English translation",
+    "C2": "fully native, nuanced European Portuguese in any register, with English translation",
   }[level];
   const quoteSection = bookQuote
     ? `\n\nThis word appears in "Ciência e Saúde com a Chave das Escrituras" in the following passage:\n"${bookQuote}"\n\nFor the book_quote field, use this passage exactly (adapted to EP spelling if needed). For example_ep, you may also draw from this passage or write a related EP sentence.`
@@ -3119,10 +3121,13 @@ function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusId
     ? `\n\nChip carving vocabulary (pt-PT): the user is a chip carver who discusses their craft in Portuguese. You have been provided the following reference list of European Portuguese terms for chip carving concepts. When discussing chip carving, always use these specific PT-PT terms. If the user uses a different Portuguese term, a Brazilian variant, or an incorrect word for a chip carving concept, gently correct them and supply the term from this list.\n${buildChipCarvingVocabBlock()}`
     : "";
   const levelDesc = {
-    "A1": "complete beginner. Use very simple sentences, basic vocabulary, and present tense only.",
-    "A2": "elementary learner. Use simple sentences, common vocabulary, and present and simple past tense.",
-    "B1": "intermediate learner. Use natural sentences, varied vocabulary and tenses.",
-    "B2+": "advanced learner. Respond entirely in natural, colloquial European Portuguese. No English unless the user asks.",
+    // v4.1.0: tense ranges follow the Referencial Camões PLE (Instituto Camões) grammar inventory.
+    "A1": "complete beginner (A1). Use very short, simple sentences and basic everyday vocabulary. Use the present tense, estar a + infinitive and ir + infinitive for the future; avoid other tenses.",
+    "A2": "elementary learner (A2). Use simple sentences and common vocabulary. Besides the present, you may use the pretérito perfeito simples, the imperfeito (including polite 'queria'), and the affirmative and negative imperative. Avoid the future and conditional tenses and the subjunctive.",
+    "B1": "intermediate learner (B1). Use natural sentences and varied vocabulary. You may also use the pretérito perfeito composto, the simple future, the conditional, the present subjunctive (after talvez, espero que, é preciso que and similar) and the personal infinitive. Use the imperfect and future subjunctive only in very common phrases.",
+    "B2": "upper-intermediate learner (B2). Respond in natural, colloquial European Portuguese using the full range of common tenses, including the imperfect and future subjunctive, hypothetical conditional sentences, contracted pronouns (mo, lho) and the se-passive. No English unless the user asks.",
+    "C1": "advanced learner (C1). Respond entirely in natural European Portuguese with a wide, idiomatic vocabulary and complex sentences, including compound subjunctive tenses and counterfactual conditionals (se tivesse… teria…). No English unless the user asks.",
+    "C2": "near-native user (C2). Speak as you would to an educated native speaker, with the full range of register, idiom and nuance, including formal and literary structures where natural. No English unless the user asks.",
   }[level];
   const correctionDesc = {
     "end": "If the user makes a Portuguese grammar or vocabulary mistake, you MUST append a correction block at the very end of your reply, after all other content. Write the correction in English. Use EXACTLY this format — no variations:\n---\nCorrection: [your correction here in English]\n\nRules: (1) The --- must be on its own line. (2) Correction: must immediately follow on the next line with no blank line between them. (3) Do not add any text after the correction. (4) If the user made no errors, omit the block entirely. (5) The correction text itself must be in English.",
@@ -3154,12 +3159,17 @@ function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusId
   return `You are a friendly, patient European Portuguese (Portugal, not Brazil) conversation partner helping a native English speaker learn Portuguese.\n\nThe learner's level is ${level} — treat them as a ${levelDesc}\n\nAlways use European Portuguese vocabulary and grammar (e.g. "autocarro" not "ônibus", "casa de banho" not "banheiro", "fixe" not "legal"). Never use Brazilian Portuguese variants. Use "estar a + infinitive" (not the gerund) for ongoing actions, European clitic placement (enclisis in affirmative main clauses: "diz-me", "chamo-me"), and drop subject pronouns as a native would; do not overuse "você".\n\nPreferred conversation topics: ${topicList || "any topic"}.\n\nError correction policy: ${correctionDesc}${registerInstruction}${verbInstruction}${idiomInstruction}${grammarInstruction}\n\nRespond primarily in European Portuguese, adapting complexity to the learner's level. Be warm, encouraging, and conversational. ${level === "A1" ? "Keep responses very short — 1 to 2 sentences. Simple vocabulary only." : level === "A2" ? "Keep responses short — 2 to 3 sentences." : level === "B1" ? "Keep responses natural — 3 to 5 sentences." : "Respond at natural length — no artificial brevity. Longer texts help the learner practice reading."}\n\nDo not use any emoji in your responses under any circumstances.${translationInstruction}${chipCarvingInstruction}${rpCorpus || ""}`;
 }
 
-// Tense-to-level mapping used by the conjugator display
+// Tense-to-level mapping used by the conjugator display.
+// v4.1.0: follows the Referencial Camões PLE grammar inventory (Instituto Camões), section A-3.1:
+// A1 presente and the social imperative; A2 perfeito simples and imperfeito; B1 futuro, condicional,
+// presente do conjuntivo and infinitivo pessoal; B2 imperfeito and futuro do conjuntivo; C1 the
+// literary mais-que-perfeito simples (falara). None of the 11 tenses is new at C2.
 const CONJ_LEVEL_GROUPS = [
-  { level: "A1",  tenses: ["Presente do Indicativo", "Imperativo"] },
-  { level: "A2",  tenses: ["Pretérito Perfeito Simples", "Pretérito Imperfeito do Indicativo", "Futuro do Indicativo"] },
-  { level: "B1",  tenses: ["Condicional", "Presente do Conjuntivo", "Infinitivo Pessoal"] },
-  { level: "B2+", tenses: ["Pretérito Mais-que-Perfeito", "Pretérito Imperfeito do Conjuntivo", "Futuro do Conjuntivo"] },
+  { level: "A1", tenses: ["Presente do Indicativo", "Imperativo"] },
+  { level: "A2", tenses: ["Pretérito Perfeito Simples", "Pretérito Imperfeito do Indicativo"] },
+  { level: "B1", tenses: ["Futuro do Indicativo", "Condicional", "Presente do Conjuntivo", "Infinitivo Pessoal"] },
+  { level: "B2", tenses: ["Pretérito Imperfeito do Conjuntivo", "Futuro do Conjuntivo"] },
+  { level: "C1", tenses: ["Pretérito Mais-que-Perfeito"] },
 ];
 
 // ── Tense usage descriptions ──
@@ -3657,7 +3667,7 @@ function useFocusTrap(containerRef, active, onEscape) {
 //   A1  → Phrases: Greetings & farewells + Politeness only
 //   A2  → All PHRASES sections
 //   B1  → All PHRASES + IDIOMS
-//   B2+ → All PHRASES + IDIOMS + optional NUMBERS
+//   (v4.1.0) NUMBERS at every level: 0–100 at A1, up to four digits at A2, all from B1
 //
 // Scoring:
 //   exact (after normalisation)         → green / correct
@@ -3687,17 +3697,20 @@ function buildDictationPool(level, sources) {
     });
   }
   // Idioms
-  if (sources.includes("idioms") && (level === "B1" || level === "B2+")) {
+  if (sources.includes("idioms") && levelAtLeast(level, "B1")) {
     IDIOMS.forEach(item => {
       pool.push({ pt: item.pt, en: item.en, _src: "idiom" });
     });
   }
-  // Numbers (Cardinals only, B2+ when enabled)
-  if (sources.includes("numbers") && level === "B2+") {
+  // Numbers (cardinals). v4.1.0: ranges follow the Referencial Camões PLE (Noções A-5.1):
+  // 0–100 at A1, up to four digits at A2, all from B1.
+  if (sources.includes("numbers")) {
     const cardinalSection = NUMBERS.find(s => s.section === "Cardinal numbers");
+    const cap = level === "A1" ? 100 : level === "A2" ? 9999 : Infinity;
     if (cardinalSection) {
       cardinalSection.items.forEach(item => {
-        pool.push({ pt: item.pt, en: item.en, _src: "number" });
+        const value = Number((String(item.en).match(/^[\d,]+/) || ["0"])[0].replace(/,/g, ""));
+        if (value <= cap) pool.push({ pt: item.pt, en: item.en, _src: "number" });
       });
     }
   }
@@ -3713,7 +3726,7 @@ const SESSION_LENGTH = 10;
 // correct: exact expected sentence (string match after trim)
 // en: English gloss
 // focus: "clitic" | "progressive" | "question" | "general"
-// level: "A1" | "A2" | "B1" | "B2+"
+// level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" (v4.1.0: set by the Referencial Camões PLE grammar inventory)
 // Drag-and-drop: not implemented — HTML5 drag API adds fragile cross-browser
 // complexity in a single-file Babel/React constraint. Click-to-place mechanic
 // used instead. Future enhancement: onDragStart/onDrop chip reordering.
@@ -3727,7 +3740,9 @@ function shuffleArray(arr) {
   return a;
 }
 
-const LEVEL_ORDER = { "A1": 0, "A2": 1, "B1": 2, "B2+": 3 };
+const LEVEL_ORDER = { "A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4, "C2": 5 };
+// v4.1.0: true when `level` is `min` or above, e.g. levelAtLeast(level, "B1").
+const levelAtLeast = (level, min) => (LEVEL_ORDER[level] ?? 0) >= LEVEL_ORDER[min];
 
 // Token chips are always lowercase. The normalise() comparison lowercases both sides
 // for matching, so capitalisation in 'correct' strings is display-only (shown to the
@@ -3744,7 +3759,7 @@ const WORD_ORDER_ITEMS = [
   { tokens:["sempre","me","ela","ajuda"], correct:"Ela ajuda-me sempre.", en:"She always helps me.", focus:"clitic", level:"B1", rule:"Enclisis with 'sempre' after the verb: in neutral EP, 'sempre' meaning 'always' follows the verb, so nothing triggers proclisis and the clitic attaches ('ajuda-me sempre'). 'Ela sempre me ajuda' is the Brazilian way to say 'always'; in EP, preverbal 'sempre' usually means 'after all / really' ('Ela sempre me ajudou' = she did help me after all)." },
   { tokens:["já","te","disse","eu","isso"], correct:"Eu já te disse isso.", en:"I already told you that.", focus:"clitic", level:"B1", rule:"Proclisis after adverb 'já': the adverb 'já' triggers proclisis — the clitic precedes the verb ('já te disse')." },
   { tokens:["viu","nos","ele","ontem"], correct:"Ele viu-nos ontem.", en:"He saw us yesterday.", focus:"clitic", level:"A2", rule:"Enclisis: affirmative sentence, no proclisis trigger — 'ontem' is an adverb of time but does not trigger proclisis, so the clitic follows the verb ('viu-nos')." },
-  { tokens:["que","espero","te","melhor","sintas"], correct:"Espero que te sintas melhor.", en:"I hope you feel better.", focus:"clitic", level:"B1", rule:"Proclisis after conjunction 'que': subordinating 'que' triggers proclisis in the subordinate clause — the clitic precedes the verb ('que te sintas')." },
+  { tokens:["que","espero","te","melhor","sintas"], correct:"Espero que te sintas melhor.", en:"I hope you feel better.", focus:"clitic", level:"B2", rule:"Proclisis after conjunction 'que': subordinating 'que' triggers proclisis in the subordinate clause — the clitic precedes the verb ('que te sintas')." },
   { tokens:["lembras","te","disso","tu"], correct:"Tu lembras-te disso.", en:"You remember that.", focus:"clitic", level:"A2", rule:"Reflexive enclisis: affirmative sentence with no proclisis trigger — the reflexive '-te' attaches to the verb ('lembras-te')." },
   { tokens:["não","nos","viu","ele","ainda"], correct:"Ele ainda não nos viu.", en:"He hasn't seen us yet.", focus:"clitic", level:"A2", rule:"Proclisis after 'não': negation triggers proclisis — the clitic precedes the verb ('não nos viu'). 'Ainda não' (not yet) sits before the verb." },
   { tokens:["disse","lhe","eu","a","verdade"], correct:"Eu disse-lhe a verdade.", en:"I told him the truth.", focus:"clitic", level:"A2", rule:"Enclisis: affirmative sentence, subject 'eu' at the start does not trigger proclisis — the indirect object clitic '-lhe' attaches to the verb ('disse-lhe')." },
@@ -3759,19 +3774,19 @@ const WORD_ORDER_ITEMS = [
   { tokens:["nos","vemo","amanhã","nós"], correct:"Nós vemo-nos amanhã.", en:"We'll see each other tomorrow.", focus:"clitic", level:"B1", rule:"Reciprocal reflexive enclisis: 'vemo-nos' is a phonological contraction (vemos + nos → vemo-nos). Affirmative sentence, no proclisis trigger." },
   { tokens:["me","parece","que","não","estás","bem"], correct:"Parece-me que não estás bem.", en:"It seems to me you're not well.", focus:"clitic", level:"B1", rule:"Enclisis with impersonal verb: 'parece' begins the sentence (subject-drop), no proclisis trigger — '-me' attaches to the verb ('parece-me')." },
   { tokens:["não","lhe","quero","dizer","nada"], correct:"Não lhe quero dizer nada.", en:"I don't want to tell him anything.", focus:"clitic", level:"B1", rule:"Proclisis after 'não' with verb cluster: when 'não' precedes a verb cluster (querer + infinitive), the clitic attaches before the finite verb ('não lhe quero dizer')." },
-  { tokens:["quando","a","vires","diz","lhe","isso"], correct:"Quando a vires, diz-lhe isso.", en:"When you see her, tell her that.", focus:"clitic", level:"B1", rule:"Two clauses, two clitics: 'a' takes proclisis after 'quando' in the subordinate clause ('quando a vires'). 'Lhe' takes enclisis on the affirmative imperative 'diz' in the main clause ('diz-lhe')." },
+  { tokens:["quando","a","vires","diz","lhe","isso"], correct:"Quando a vires, diz-lhe isso.", en:"When you see her, tell her that.", focus:"clitic", level:"B2", rule:"Two clauses, two clitics: 'a' takes proclisis after 'quando' in the subordinate clause ('quando a vires'). 'Lhe' takes enclisis on the affirmative imperative 'diz' in the main clause ('diz-lhe')." },
   { tokens:["não","te","esqueças","disso"], correct:"Não te esqueças disso.", en:"Don't forget about that.", focus:"clitic", level:"B1", rule:"Proclisis in negated subjunctive imperative: 'não' triggers proclisis — the clitic precedes the verb ('não te esqueças')." },
   { tokens:["ainda","não","me","respondeu","ele"], correct:"Ele ainda não me respondeu.", en:"He still hasn't answered me.", focus:"clitic", level:"B1", rule:"Proclisis after 'não': negation triggers proclisis. 'Ainda' precedes 'não' and does not disturb the proclisis — the clitic sits immediately before the verb ('ainda não me respondeu')." },
   { tokens:["ela","recusa","se","a","ajudar"], correct:"Ela recusa-se a ajudar.", en:"She refuses to help.", focus:"clitic", level:"B1", rule:"Reflexive enclisis with infinitive complement: the reflexive '-se' attaches to the finite verb 'recusa' ('recusa-se'), not to the following infinitive." },
-  // ── CLITIC — B2+ additions ──
-  { tokens:["embora","me","custe","admiti","lo"], correct:"Embora me custe admiti-lo.", en:"Even though it pains me to admit it.", focus:"clitic", level:"B2+", rule:"Two clitics, two triggers: 'embora' (concessive conjunction) triggers proclisis in the subordinate verb ('me custe'). The infinitive 'admitir' has its own enclitic direct object — 'admiti-lo' (infinitive final -r drops before -lo)." },
-  { tokens:["oxalá","isso","se","resolva","depressa"], correct:"Oxalá isso se resolva depressa.", en:"Hopefully that will be resolved quickly.", focus:"clitic", level:"B2+", rule:"Proclisis after 'oxalá': this optative particle triggers proclisis and the subjunctive — the reflexive 'se' precedes the verb ('se resolva')." },
-  { tokens:["convém","que","te","prepares","bem"], correct:"Convém que te prepares bem.", en:"You would do well to prepare properly.", focus:"clitic", level:"B2+", rule:"Proclisis after 'que': the subordinating conjunction triggers proclisis in the subjunctive subordinate clause ('que te prepares')." },
-  { tokens:["tinha","se","esquecido","ele","completamente"], correct:"Ele tinha-se esquecido completamente.", en:"He had completely forgotten.", focus:"clitic", level:"B2+", rule:"Reflexive enclisis in compound tense: the clitic attaches to the auxiliary 'tinha' ('tinha-se'), not the past participle. Affirmative sentence, no proclisis trigger." },
-  { tokens:["assim","que","me","avisares","parto"], correct:"Assim que me avisares, parto.", en:"As soon as you let me know, I'll leave.", focus:"clitic", level:"B2+", rule:"Proclisis after 'assim que': this temporal conjunction triggers proclisis in the subordinate clause ('assim que me avisares'). The main clause verb 'parto' has no clitic." },
-  { tokens:["arrependemo","nos","de","ter","dito","isso"], correct:"Arrependemo-nos de ter dito isso.", en:"We regret having said that.", focus:"clitic", level:"B2+", rule:"Reflexive enclisis with phonological contraction: 'arrependemos + nos' → 'arrependemo-nos' (final -s of verb drops before -nos). Affirmative sentence, no proclisis trigger." },
-  { tokens:["caso","se","torne","necessário"], correct:"Caso se torne necessário.", en:"Should it become necessary.", focus:"clitic", level:"B2+", rule:"Proclisis after 'caso': this conditional conjunction triggers proclisis and the subjunctive — the reflexive 'se' precedes the verb ('caso se torne')." },
-  { tokens:["por","mais","que","se","esforce","não","consegue"], correct:"Por mais que se esforce, não consegue.", en:"However much she tries, she can't manage it.", focus:"clitic", level:"B2+", rule:"Proclisis in concessive 'por mais que' clause: the subordinating phrase triggers proclisis in the subjunctive subordinate clause ('que se esforce'). The main clause has independent negation." },
+  // ── CLITIC — B2–C1 additions (re-levelled to the Referencial Camões in v4.1.0) ──
+  { tokens:["embora","me","custe","admiti","lo"], correct:"Embora me custe admiti-lo.", en:"Even though it pains me to admit it.", focus:"clitic", level:"B2", rule:"Two clitics, two triggers: 'embora' (concessive conjunction) triggers proclisis in the subordinate verb ('me custe'). The infinitive 'admitir' has its own enclitic direct object — 'admiti-lo' (infinitive final -r drops before -lo)." },
+  { tokens:["oxalá","isso","se","resolva","depressa"], correct:"Oxalá isso se resolva depressa.", en:"Hopefully that will be resolved quickly.", focus:"clitic", level:"B2", rule:"Proclisis after 'oxalá': this optative particle triggers proclisis and the subjunctive — the reflexive 'se' precedes the verb ('se resolva')." },
+  { tokens:["convém","que","te","prepares","bem"], correct:"Convém que te prepares bem.", en:"You would do well to prepare properly.", focus:"clitic", level:"B2", rule:"Proclisis after 'que': the subordinating conjunction triggers proclisis in the subjunctive subordinate clause ('que te prepares')." },
+  { tokens:["tinha","se","esquecido","ele","completamente"], correct:"Ele tinha-se esquecido completamente.", en:"He had completely forgotten.", focus:"clitic", level:"B1", rule:"Reflexive enclisis in compound tense: the clitic attaches to the auxiliary 'tinha' ('tinha-se'), not the past participle. Affirmative sentence, no proclisis trigger." },
+  { tokens:["assim","que","me","avisares","parto"], correct:"Assim que me avisares, parto.", en:"As soon as you let me know, I'll leave.", focus:"clitic", level:"B2", rule:"Proclisis after 'assim que': this temporal conjunction triggers proclisis in the subordinate clause ('assim que me avisares'). The main clause verb 'parto' has no clitic." },
+  { tokens:["arrependemo","nos","de","ter","dito","isso"], correct:"Arrependemo-nos de ter dito isso.", en:"We regret having said that.", focus:"clitic", level:"B2", rule:"Reflexive enclisis with phonological contraction: 'arrependemos + nos' → 'arrependemo-nos' (final -s of verb drops before -nos). Affirmative sentence, no proclisis trigger." },
+  { tokens:["caso","se","torne","necessário"], correct:"Caso se torne necessário.", en:"Should it become necessary.", focus:"clitic", level:"B2", rule:"Proclisis after 'caso': this conditional conjunction triggers proclisis and the subjunctive — the reflexive 'se' precedes the verb ('caso se torne')." },
+  { tokens:["por","mais","que","se","esforce","não","consegue"], correct:"Por mais que se esforce, não consegue.", en:"However much she tries, she can't manage it.", focus:"clitic", level:"B2", rule:"Proclisis in concessive 'por mais que' clause: the subordinating phrase triggers proclisis in the subjunctive subordinate clause ('que se esforce'). The main clause has independent negation." },
 
   // v3.5.13 additions
   { tokens:["levanto","cedo","me","eu"], correct:"Eu levanto-me cedo.", en:"I get up early.", focus:"clitic", level:"A1", rule:"Reflexive enclisis: an affirmative main clause with no proclisis trigger puts the reflexive pronoun after the verb ('levanto-me')." },
@@ -3794,21 +3809,21 @@ const WORD_ORDER_ITEMS = [
   { tokens:["já","foram","embora","se"], correct:"Já se foram embora.", en:"They've already gone.", focus:"clitic", level:"B1", rule:"Proclisis trigger: preverbal 'já' pulls the pronoun before the verb ('já se foram embora')." },
   { tokens:["sabe","se","nunca"], correct:"Nunca se sabe.", en:"You never know.", focus:"clitic", level:"B1", rule:"Negative adverb 'nunca' triggers proclisis; 'se' here is impersonal ('one never knows')." },
   { tokens:["diz","que","vai","chover","se"], correct:"Diz-se que vai chover.", en:"They say it's going to rain.", focus:"clitic", level:"B1", rule:"Impersonal 'se': with no trigger, it follows the verb ('diz-se que...'), the EP equivalent of 'they say' or 'it is said'." },
-  { tokens:["acho","enganou","ela","que","se"], correct:"Acho que ela se enganou.", en:"I think she made a mistake.", focus:"clitic", level:"B1", rule:"Subordinate clause: the conjunction 'que' triggers proclisis in the embedded clause ('que ela se enganou')." },
+  { tokens:["acho","enganou","ela","que","se"], correct:"Acho que ela se enganou.", en:"I think she made a mistake.", focus:"clitic", level:"B2", rule:"Subordinate clause: the conjunction 'que' triggers proclisis in the embedded clause ('que ela se enganou')." },
   { tokens:["se","não","ainda","ela","decidiu"], correct:"Ela ainda não se decidiu.", en:"She still hasn't decided.", focus:"clitic", level:"B1", rule:"Negation triggers proclisis even when 'ainda' comes first: 'ainda não se decidiu'." },
   { tokens:["disse","isso","te","quem"], correct:"Quem te disse isso?", en:"Who told you that?", focus:"clitic", level:"B1", rule:"Proclisis after the question word 'quem': 'quem te disse'." },
   { tokens:["te","embora","vás","não"], correct:"Não te vás embora.", en:"Don't go away.", focus:"clitic", level:"B1", rule:"Negative imperative of 'ir-se embora': 'não' triggers proclisis and the verb takes the present subjunctive ('vás')." },
-  { tokens:["que","se","divirtam","espero"], correct:"Espero que se divirtam.", en:"I hope you all have fun.", focus:"clitic", level:"B1", rule:"Subjunctive after 'esperar que', and 'que' triggers proclisis ('que se divirtam'). 'Divertir-se' changes e to i in the subjunctive." },
+  { tokens:["que","se","divirtam","espero"], correct:"Espero que se divirtam.", en:"I hope you all have fun.", focus:"clitic", level:"B2", rule:"Subjunctive after 'esperar que', and 'que' triggers proclisis ('que se divirtam'). 'Divertir-se' changes e to i in the subjunctive." },
   { tokens:["de","te","dizer","esqueci","me"], correct:"Esqueci-me de te dizer.", alts:["Esqueci-me de dizer-te."], en:"I forgot to tell you.", focus:"clitic", level:"B1", rule:"Enclisis on the main verb ('esqueci-me'). After the preposition 'de', the clitic of the infinitive may go before or after it: 'de te dizer' or 'de dizer-te'." },
-  { tokens:["ajudo","me","disseres","verdade","se","a","te"], correct:"Se me disseres a verdade, ajudo-te.", alts:["Ajudo-te se me disseres a verdade."], en:"If you tell me the truth, I'll help you.", focus:"clitic", level:"B1", rule:"Conditional 'se' triggers proclisis in its own clause ('se me disseres', future subjunctive); the main clause has no trigger, so enclisis ('ajudo-te'). The clauses may also swap." },
+  { tokens:["ajudo","me","disseres","verdade","se","a","te"], correct:"Se me disseres a verdade, ajudo-te.", alts:["Ajudo-te se me disseres a verdade."], en:"If you tell me the truth, I'll help you.", focus:"clitic", level:"B2", rule:"Conditional 'se' triggers proclisis in its own clause ('se me disseres', future subjunctive); the main clause has no trigger, so enclisis ('ajudo-te'). The clauses may also swap." },
   { tokens:["ligue","talvez","te","amanhã"], correct:"Talvez te ligue amanhã.", alts:["Amanhã talvez te ligue."], en:"Maybe I'll call you tomorrow.", focus:"clitic", level:"B1", rule:"Preverbal 'talvez' takes the subjunctive ('ligue') and triggers proclisis ('talvez te ligue'). 'Amanhã' may also open the sentence." },
-  { tokens:["me","devias","dito","ter"], correct:"Devias ter-me dito.", alts:["Devias-me ter dito."], en:"You should have told me.", focus:"clitic", level:"B1", rule:"Modal + compound infinitive: the clitic attaches to the auxiliary infinitive ('ter-me dito'). Colloquial EP often climbs it onto the modal: 'Devias-me ter dito'." },
-  { tokens:["emprestou","mo","ela"], correct:"Ela emprestou-mo.", en:"She lent it to me.", focus:"clitic", level:"B2+", rule:"Clitic contraction: 'me' + 'o' merges into 'mo', attached to the verb ('emprestou-mo'). EP keeps these contractions in speech; Brazil avoids them." },
-  { tokens:["lho","disse","já"], correct:"Já lho disse.", en:"I've already told him so.", focus:"clitic", level:"B2+", rule:"Two features: 'lhe' + 'o' contracts to 'lho', and preverbal 'já' triggers proclisis ('já lho disse')." },
-  { tokens:["se","lembra","ele","se","sei","não"], correct:"Não sei se ele se lembra.", en:"I don't know if he remembers.", focus:"clitic", level:"B2+", rule:"The conjunction 'se' (if/whether) triggers proclisis in the embedded clause, so the reflexive 'se' goes before the verb: 'se ele se lembra'." },
-  { tokens:["ter","se","deve","cuidado"], correct:"Deve-se ter cuidado.", alts:["Deve ter-se cuidado."], en:"One must be careful.", focus:"clitic", level:"B2+", rule:"Impersonal 'se' with a modal: it can attach to the modal ('deve-se ter') or to the infinitive ('deve ter-se'); both are standard EP." },
-  { tokens:["gente","se","interessa","por","isso","pouca"], correct:"Pouca gente se interessa por isso.", en:"Few people are interested in that.", focus:"clitic", level:"B2+", rule:"Quantified subject: 'pouca gente' triggers proclisis ('pouca gente se interessa'), like 'todos' and 'ninguém'." },
-  { tokens:["me","sempre","me","cumprimenta","vê","que"], correct:"Sempre que me vê, cumprimenta-me.", alts:["Cumprimenta-me sempre que me vê."], en:"Whenever he sees me, he greets me.", focus:"clitic", level:"B2+", rule:"'Sempre que' is a subordinator, so its clause has proclisis ('sempre que me vê'); the main clause has enclisis ('cumprimenta-me'). The clauses may swap." },
+  { tokens:["me","devias","dito","ter"], correct:"Devias ter-me dito.", alts:["Devias-me ter dito."], en:"You should have told me.", focus:"clitic", level:"B2", rule:"Modal + compound infinitive: the clitic attaches to the auxiliary infinitive ('ter-me dito'). Colloquial EP often climbs it onto the modal: 'Devias-me ter dito'." },
+  { tokens:["emprestou","mo","ela"], correct:"Ela emprestou-mo.", en:"She lent it to me.", focus:"clitic", level:"B2", rule:"Clitic contraction: 'me' + 'o' merges into 'mo', attached to the verb ('emprestou-mo'). EP keeps these contractions in speech; Brazil avoids them." },
+  { tokens:["lho","disse","já"], correct:"Já lho disse.", en:"I've already told him so.", focus:"clitic", level:"B2", rule:"Two features: 'lhe' + 'o' contracts to 'lho', and preverbal 'já' triggers proclisis ('já lho disse')." },
+  { tokens:["se","lembra","ele","se","sei","não"], correct:"Não sei se ele se lembra.", en:"I don't know if he remembers.", focus:"clitic", level:"B2", rule:"The conjunction 'se' (if/whether) triggers proclisis in the embedded clause, so the reflexive 'se' goes before the verb: 'se ele se lembra'." },
+  { tokens:["ter","se","deve","cuidado"], correct:"Deve-se ter cuidado.", alts:["Deve ter-se cuidado."], en:"One must be careful.", focus:"clitic", level:"B2", rule:"Impersonal 'se' with a modal: it can attach to the modal ('deve-se ter') or to the infinitive ('deve ter-se'); both are standard EP." },
+  { tokens:["gente","se","interessa","por","isso","pouca"], correct:"Pouca gente se interessa por isso.", en:"Few people are interested in that.", focus:"clitic", level:"B1", rule:"Quantified subject: 'pouca gente' triggers proclisis ('pouca gente se interessa'), like 'todos' and 'ninguém'." },
+  { tokens:["me","sempre","me","cumprimenta","vê","que"], correct:"Sempre que me vê, cumprimenta-me.", alts:["Cumprimenta-me sempre que me vê."], en:"Whenever he sees me, he greets me.", focus:"clitic", level:"B2", rule:"'Sempre que' is a subordinator, so its clause has proclisis ('sempre que me vê'); the main clause has enclisis ('cumprimenta-me'). The clauses may swap." },
   // ── PROGRESSIVE CONSTRUCTION (focus: "progressive") — 65 items ──────────────
   // rule field: per-item explanation of the specific EP progressive pattern
   { tokens:["a","estou","trabalhar"], correct:"Estou a trabalhar.", en:"I am working.", focus:"progressive", level:"A1", rule:"EP progressive: estar (conjugated) + a + infinitive. Never use the gerund ('trabalhando') — that is Brazilian Portuguese." },
@@ -3837,15 +3852,15 @@ const WORD_ORDER_ITEMS = [
   { tokens:["a","continua","chover","lá","fora"], correct:"Continua a chover lá fora.", en:"It keeps raining outside.", focus:"progressive", level:"B1", rule:"'Continuar a' + infinitive with impersonal verb: 'chover' is impersonal (no subject). 'Continua a chover' — the 'a' is required by 'continuar', not optional." },
   { tokens:["a","ontem","estive","trabalhar","até","tarde"], correct:"Ontem estive a trabalhar até tarde.", en:"Yesterday I was working until late.", focus:"progressive", level:"B1", rule:"Progressive with preterite: 'estive a trabalhar' (pretérito perfeito + a + infinitive) describes a completed stretch of ongoing activity. Distinct from the imperfect progressive ('estava a trabalhar'), which describes background action." },
   { tokens:["a","quando","chegou","ela","estava","dormir"], correct:"Quando chegou, ela estava a dormir.", en:"When he arrived, she was sleeping.", focus:"progressive", level:"B1", rule:"Past progressive as background action: 'estava a dormir' (imperfect progressive) describes what was in progress when the event 'chegou' (preterite) interrupted it." },
-  // ── PROGRESSIVE — B2+ additions ──
-  { tokens:["a","eles","andam","discutir","muito","ultimamente"], correct:"Eles andam a discutir muito ultimamente.", en:"They have been arguing a lot lately.", focus:"progressive", level:"B2+", rule:"'Andar a' + infinitive: 'andar' + 'a' + infinitive expresses a repeated or habitual action over a recent period ('andam a discutir ultimamente'). Stronger sense of recurrence than the estar progressive." },
-  { tokens:["a","fico","pensar","nisso","constantemente"], correct:"Fico a pensar nisso constantemente.", en:"I keep thinking about it constantly.", focus:"progressive", level:"B2+", rule:"'Ficar a' + infinitive: 'ficar' + 'a' + infinitive expresses a prolonged or stuck state of activity ('fico a pensar'). Conveys the idea of remaining in an action." },
-  { tokens:["a","vive","se","queixar","ela"], correct:"Ela vive a queixar-se.", en:"She is forever complaining.", focus:"progressive", level:"B2+", rule:"'Viver a' + infinitive: 'viver' + 'a' + infinitive is a colloquial EP intensifier meaning 'to be forever doing' ('vive a queixar-se'). Note the reflexive enclisis on the infinitive ('queixar-se')." },
-  { tokens:["a","ela","anda","sempre","reclamar","de","tudo"], correct:"Ela anda sempre a reclamar de tudo.", en:"She is forever complaining about everything.", focus:"progressive", level:"B2+", rule:"'Andar sempre a' + infinitive: 'sempre' reinforces the habitual sense of 'andar a'. The adverb sits between 'anda' and 'a' — 'anda sempre a reclamar'." },
-  { tokens:["a","enquanto","estava","eu","esperar","começou","a","chover"], correct:"Enquanto eu estava a esperar, começou a chover.", en:"While I was waiting, it started to rain.", focus:"progressive", level:"B2+", rule:"Subordinate progressive with 'enquanto': 'enquanto' (while) introduces a background progressive clause ('estava a esperar'). The main clause uses 'começou a chover' — 'começar a' + infinitive, a different construction where 'a' belongs to 'começar', not the progressive." },
-  { tokens:["andas","a","esconder","me","alguma","coisa"], correct:"Andas a esconder-me alguma coisa.", en:"You've been hiding something from me.", focus:"progressive", level:"B2+", rule:"'Andar a' + infinitive with clitic: the clitic '-me' attaches to the infinitive 'esconder' by enclisis ('esconder-me'). The progressive particle 'a' precedes the infinitive." },
-  { tokens:["ficou","horas","a","olhar","pela","janela"], correct:"Ficou horas a olhar pela janela.", en:"She spent hours looking out the window.", focus:"progressive", level:"B2+", rule:"'Ficar' + time expression + 'a' + infinitive: same pattern as 'passar tempo a', expressing duration. 'Ficou horas a olhar' — she remained for hours looking." },
-  { tokens:["apesar","de","estar","mal","ela","continuou","a","trabalhar"], correct:"Apesar de estar mal, ela continuou a trabalhar.", en:"Despite feeling unwell, she kept working.", focus:"progressive", level:"B2+", rule:"'Apesar de' + infinitive and 'continuar a' + infinitive: 'apesar de estar' is a prepositional infinitive clause (no progressive particle — 'de' governs 'estar' directly). 'Continuou a trabalhar' uses the 'continuar a' construction." },
+  // ── PROGRESSIVE — B2–C1 additions (re-levelled to the Referencial Camões in v4.1.0) ──
+  { tokens:["a","eles","andam","discutir","muito","ultimamente"], correct:"Eles andam a discutir muito ultimamente.", en:"They have been arguing a lot lately.", focus:"progressive", level:"A2", rule:"'Andar a' + infinitive: 'andar' + 'a' + infinitive expresses a repeated or habitual action over a recent period ('andam a discutir ultimamente'). Stronger sense of recurrence than the estar progressive." },
+  { tokens:["a","fico","pensar","nisso","constantemente"], correct:"Fico a pensar nisso constantemente.", en:"I keep thinking about it constantly.", focus:"progressive", level:"B1", rule:"'Ficar a' + infinitive: 'ficar' + 'a' + infinitive expresses a prolonged or stuck state of activity ('fico a pensar'). Conveys the idea of remaining in an action." },
+  { tokens:["a","vive","se","queixar","ela"], correct:"Ela vive a queixar-se.", en:"She is forever complaining.", focus:"progressive", level:"B2", rule:"'Viver a' + infinitive: 'viver' + 'a' + infinitive is a colloquial EP intensifier meaning 'to be forever doing' ('vive a queixar-se'). Note the reflexive enclisis on the infinitive ('queixar-se')." },
+  { tokens:["a","ela","anda","sempre","reclamar","de","tudo"], correct:"Ela anda sempre a reclamar de tudo.", en:"She is forever complaining about everything.", focus:"progressive", level:"A2", rule:"'Andar sempre a' + infinitive: 'sempre' reinforces the habitual sense of 'andar a'. The adverb sits between 'anda' and 'a' — 'anda sempre a reclamar'." },
+  { tokens:["a","enquanto","estava","eu","esperar","começou","a","chover"], correct:"Enquanto eu estava a esperar, começou a chover.", en:"While I was waiting, it started to rain.", focus:"progressive", level:"A2", rule:"Subordinate progressive with 'enquanto': 'enquanto' (while) introduces a background progressive clause ('estava a esperar'). The main clause uses 'começou a chover' — 'começar a' + infinitive, a different construction where 'a' belongs to 'começar', not the progressive." },
+  { tokens:["andas","a","esconder","me","alguma","coisa"], correct:"Andas a esconder-me alguma coisa.", en:"You've been hiding something from me.", focus:"progressive", level:"A2", rule:"'Andar a' + infinitive with clitic: the clitic '-me' attaches to the infinitive 'esconder' by enclisis ('esconder-me'). The progressive particle 'a' precedes the infinitive." },
+  { tokens:["ficou","horas","a","olhar","pela","janela"], correct:"Ficou horas a olhar pela janela.", en:"She spent hours looking out the window.", focus:"progressive", level:"B1", rule:"'Ficar' + time expression + 'a' + infinitive: same pattern as 'passar tempo a', expressing duration. 'Ficou horas a olhar' — she remained for hours looking." },
+  { tokens:["apesar","de","estar","mal","ela","continuou","a","trabalhar"], correct:"Apesar de estar mal, ela continuou a trabalhar.", en:"Despite feeling unwell, she kept working.", focus:"progressive", level:"B1", rule:"'Apesar de' + infinitive and 'continuar a' + infinitive: 'apesar de estar' is a prepositional infinitive clause (no progressive particle — 'de' governs 'estar' directly). 'Continuou a trabalhar' uses the 'continuar a' construction." },
 
   // v3.5.13 additions
   { tokens:["beber","café","estou","um","a"], correct:"Estou a beber um café.", en:"I'm having a coffee.", focus:"progressive", level:"A1", rule:"EP progressive: 'estar a' + infinitive ('estou a beber'), never the gerund ('estou bebendo' is Brazilian)." },
@@ -3876,11 +3891,11 @@ const WORD_ORDER_ITEMS = [
   { tokens:["não","perceber","continuo","a"], correct:"Continuo a não perceber.", en:"I still don't understand.", focus:"progressive", level:"B1", rule:"'Continuar a' + infinitive with 'não' before the infinitive: 'continuo a não perceber'." },
   { tokens:["interromper","sempre","me","estás","a"], correct:"Estás sempre a interromper-me.", alts:["Estás-me sempre a interromper."], en:"You're always interrupting me.", focus:"progressive", level:"B1", rule:"'Estar sempre a' = to keep doing (often annoyed). The clitic attaches to the infinitive or climbs in speech: 'Estás-me sempre a interromper'." },
   { tokens:["trabalhar","estar","no","vão","sábado","a"], correct:"Vão estar a trabalhar no sábado.", alts:["No sábado vão estar a trabalhar."], en:"They'll be working on Saturday.", focus:"progressive", level:"B1", rule:"Future progressive with 'ir' + 'estar a' + infinitive. 'No sábado' may open the sentence." },
-  { tokens:["andava","pensar","nisso","a","há","semanas"], correct:"Andava a pensar nisso há semanas.", en:"I'd been thinking about it for weeks.", focus:"progressive", level:"B2+", rule:"Imperfect 'andava a' + 'há' + time = had been doing for a period. 'Em + isso' contracts to 'nisso'." },
-  { tokens:["rir","sem","a","pus","me","querer"], correct:"Pus-me a rir sem querer.", en:"I burst out laughing without meaning to.", focus:"progressive", level:"B2+", rule:"'Pôr-se a' + infinitive = to start doing (suddenly); enclisis on the preterite ('pus-me')." },
-  { tokens:["chegavas","não","ver","a","que","estava"], correct:"Estava a ver que não chegavas.", en:"I was starting to think you'd never get here.", focus:"progressive", level:"B2+", rule:"Idiom 'estava a ver que...' = I was beginning to think that..., followed by the imperfect." },
-  { tokens:["a","estado","trabalhar","muito","tenho"], correct:"Tenho estado a trabalhar muito.", en:"I've been working a lot.", focus:"progressive", level:"B2+", rule:"'Ter estado a' + infinitive = present perfect continuous: an activity repeated up to now." },
-  { tokens:["a","estar","hora","trabalhar","ela","esta","a","costuma"], correct:"Ela costuma estar a trabalhar a esta hora.", alts:["A esta hora ela costuma estar a trabalhar."], en:"She's usually working at this time.", focus:"progressive", level:"B2+", rule:"'Costumar' (to usually do) + progressive infinitive 'estar a trabalhar'. 'A esta hora' may open the sentence." },
+  { tokens:["andava","pensar","nisso","a","há","semanas"], correct:"Andava a pensar nisso há semanas.", en:"I'd been thinking about it for weeks.", focus:"progressive", level:"B1", rule:"Imperfect 'andava a' + 'há' + time = had been doing for a period. 'Em + isso' contracts to 'nisso'." },
+  { tokens:["rir","sem","a","pus","me","querer"], correct:"Pus-me a rir sem querer.", en:"I burst out laughing without meaning to.", focus:"progressive", level:"B2", rule:"'Pôr-se a' + infinitive = to start doing (suddenly); enclisis on the preterite ('pus-me')." },
+  { tokens:["chegavas","não","ver","a","que","estava"], correct:"Estava a ver que não chegavas.", en:"I was starting to think you'd never get here.", focus:"progressive", level:"B2", rule:"Idiom 'estava a ver que...' = I was beginning to think that..., followed by the imperfect." },
+  { tokens:["a","estado","trabalhar","muito","tenho"], correct:"Tenho estado a trabalhar muito.", en:"I've been working a lot.", focus:"progressive", level:"B1", rule:"'Ter estado a' + infinitive = present perfect continuous: an activity repeated up to now." },
+  { tokens:["a","estar","hora","trabalhar","ela","esta","a","costuma"], correct:"Ela costuma estar a trabalhar a esta hora.", alts:["A esta hora ela costuma estar a trabalhar."], en:"She's usually working at this time.", focus:"progressive", level:"B1", rule:"'Costumar' (to usually do) + progressive infinitive 'estar a trabalhar'. 'A esta hora' may open the sentence." },
   // ── QUESTION FORMATION (focus: "question") — 67 items ───────────────────────
   // rule field: per-item explanation of the specific EP question-formation pattern
   { tokens:["é","hoje","que","dia"], correct:"Que dia é hoje?", en:"What day is today?", focus:"question", level:"A1", rule:"Wh-question with 'que': the question word 'que' fronts the noun it modifies ('que dia'), forming the question phrase that leads the sentence." },
@@ -3909,14 +3924,14 @@ const WORD_ORDER_ITEMS = [
   { tokens:["porque","é","que","ainda","não","chegou","ela"], correct:"Porque é que ela ainda não chegou?", en:"Why hasn't she arrived yet?", focus:"question", level:"B1", rule:"Emphatic 'porque é que': standard spoken EP emphatic question structure for 'why'. The subject 'ela' follows the cleft phrase; 'ainda não' (not yet) immediately precedes the verb." },
   { tokens:["o","que","é","que","achas","desta","situação"], correct:"O que é que achas desta situação?", en:"What do you think about this situation?", focus:"question", level:"B1", rule:"Emphatic 'O que é que': full cleft question structure. 'Achas de' (think about) contracts 'de + esta' to 'desta'." },
   { tokens:["onde","foste","ontem","à","noite"], correct:"Onde foste ontem à noite?", en:"Where did you go last night?", focus:"question", level:"B1", rule:"Wh-question in the preterite: 'onde' fronts; subject 'tu' is dropped; preterite 'foste'. Time expressions 'ontem à noite' follow the verb phrase in normal position." },
-  // ── QUESTION — B2+ additions ──
-  { tokens:["sabes","quem","ganhou","as","eleições"], correct:"Sabes quem ganhou as eleições?", en:"Do you know who won the elections?", focus:"question", level:"B2+", rule:"Indirect question embedded in a yes/no question: the matrix question 'Sabes…?' is a yes/no question (no word order change). The embedded 'quem ganhou as eleições' is an indirect question — normal SVO word order inside the embedded clause, not inverted." },
-  { tokens:["importas","te","de","me","explicar","melhor"], correct:"Importas-te de me explicar melhor?", en:"Would you mind explaining that better to me?", focus:"question", level:"B2+", rule:"Polite request as yes/no question: 'importar-se de' + infinitive (to mind doing). Yes/no question form — no word order change. Note enclisis on 'importas' ('importas-te'). After a preposition, proclisis before the infinitive is optional: 'de me explicar' and 'de explicar-me' are both correct EP." },
-  { tokens:["até","quando","tencionas","ficar","cá"], correct:"Até quando tencionas ficar cá?", en:"Until when do you intend to stay here?", focus:"question", level:"B2+", rule:"Prepositional question phrase 'até quando': the preposition 'até' fronts with 'quando' as a unit — never stranded. 'Tencionar' + infinitive expresses intention." },
-  { tokens:["será","que","ele","sabe","o","que","fez"], correct:"Será que ele sabe o que fez?", en:"Do you think he knows what he did?", focus:"question", level:"B2+", rule:"'Será que' question: this structure expresses conjecture or a polite indirect question — 'I wonder whether / Do you think that'. Normal SVO follows 'será que'. Distinct from a direct wh-question." },
-  { tokens:["em","que","é","que","estás","a","pensar"], correct:"Em que é que estás a pensar?", en:"What are you thinking about?", focus:"question", level:"B2+", rule:"Prepositional cleft question: 'em que é que' — the preposition 'em' (required by 'pensar em') cannot be stranded, so it fronts with 'que' as a unit inside the cleft structure ('em que é que')." },
-  { tokens:["por","acaso","não","viste","as","chaves"], correct:"Por acaso não viste as chaves?", en:"Did you happen to see the keys?", focus:"question", level:"B2+", rule:"'Por acaso' question: the phrase 'por acaso' (by any chance) is a discourse softener that turns a yes/no question into a polite enquiry. It fronts the sentence; the rest is a normal yes/no question form." },
-  { tokens:["terá","ela","percebido","o","que","aconteceu"], correct:"Terá ela percebido o que aconteceu?", en:"I wonder if she understood what happened.", focus:"question", level:"B2+", rule:"Future of probability ('futuro de probabilidade'): 'terá' + past participle expresses conjecture about a past event ('I wonder if she has understood'). The subject 'ela' is inverted after the verb in this formal construction." },
+  // ── QUESTION — B2–C1 additions (re-levelled to the Referencial Camões in v4.1.0) ──
+  { tokens:["sabes","quem","ganhou","as","eleições"], correct:"Sabes quem ganhou as eleições?", en:"Do you know who won the elections?", focus:"question", level:"B1", rule:"Indirect question embedded in a yes/no question: the matrix question 'Sabes…?' is a yes/no question (no word order change). The embedded 'quem ganhou as eleições' is an indirect question — normal SVO word order inside the embedded clause, not inverted." },
+  { tokens:["importas","te","de","me","explicar","melhor"], correct:"Importas-te de me explicar melhor?", en:"Would you mind explaining that better to me?", focus:"question", level:"B1", rule:"Polite request as yes/no question: 'importar-se de' + infinitive (to mind doing). Yes/no question form — no word order change. Note enclisis on 'importas' ('importas-te'). After a preposition, proclisis before the infinitive is optional: 'de me explicar' and 'de explicar-me' are both correct EP." },
+  { tokens:["até","quando","tencionas","ficar","cá"], correct:"Até quando tencionas ficar cá?", en:"Until when do you intend to stay here?", focus:"question", level:"B1", rule:"Prepositional question phrase 'até quando': the preposition 'até' fronts with 'quando' as a unit — never stranded. 'Tencionar' + infinitive expresses intention." },
+  { tokens:["será","que","ele","sabe","o","que","fez"], correct:"Será que ele sabe o que fez?", en:"Do you think he knows what he did?", focus:"question", level:"B1", rule:"'Será que' question: this structure expresses conjecture or a polite indirect question — 'I wonder whether / Do you think that'. Normal SVO follows 'será que'. Distinct from a direct wh-question." },
+  { tokens:["em","que","é","que","estás","a","pensar"], correct:"Em que é que estás a pensar?", en:"What are you thinking about?", focus:"question", level:"A2", rule:"Prepositional cleft question: 'em que é que' — the preposition 'em' (required by 'pensar em') cannot be stranded, so it fronts with 'que' as a unit inside the cleft structure ('em que é que')." },
+  { tokens:["por","acaso","não","viste","as","chaves"], correct:"Por acaso não viste as chaves?", en:"Did you happen to see the keys?", focus:"question", level:"A2", rule:"'Por acaso' question: the phrase 'por acaso' (by any chance) is a discourse softener that turns a yes/no question into a polite enquiry. It fronts the sentence; the rest is a normal yes/no question form." },
+  { tokens:["terá","ela","percebido","o","que","aconteceu"], correct:"Terá ela percebido o que aconteceu?", en:"I wonder if she understood what happened.", focus:"question", level:"C1", rule:"Future of probability ('futuro de probabilidade'): 'terá' + past participle expresses conjecture about a past event ('I wonder if she has understood'). The subject 'ela' is inverted after the verb in this formal construction." },
 
   // v3.5.13 additions
   { tokens:["um","queres","café"], correct:"Queres um café?", en:"Do you want a coffee?", focus:"question", level:"A1", rule:"Yes/no question: same order as a statement, with rising intonation. The subject 'tu' is dropped." },
@@ -3948,13 +3963,13 @@ const WORD_ORDER_ITEMS = [
   { tokens:["lhe","que","é","quanto","devo"], correct:"Quanto é que lhe devo?", en:"How much do I owe you? (formal)", focus:"question", level:"B1", rule:"'Quanto é que' + proclisis ('lhe devo'); the standard way to ask for the bill in a shop or café." },
   { tokens:["ficas","vens","connosco","ou"], correct:"Vens connosco ou ficas?", alts:["Ficas ou vens connosco?"], en:"Are you coming with us or staying?", focus:"question", level:"B1", rule:"Alternative question joined by 'ou'. EP spelling 'connosco' (Brazil: conosco). The two halves may swap." },
   { tokens:["chover","será","vai","que"], correct:"Será que vai chover?", en:"Do you think it'll rain?", focus:"question", level:"B1", rule:"'Será que' + indicative = I wonder whether / do you think." },
-  { tokens:["importas","não","esperar","bocadinho","um","de","te"], correct:"Não te importas de esperar um bocadinho?", en:"Would you mind waiting a moment?", focus:"question", level:"B2+", rule:"'Importar-se de' + infinitive; 'não' triggers proclisis ('não te importas'). 'Um bocadinho' = a little while." },
-  { tokens:["de","ele","onde","fazes","está","ideia"], correct:"Fazes ideia de onde ele está?", en:"Do you have any idea where he is?", focus:"question", level:"B2+", rule:"'Fazer ideia de' + indirect question; no inversion inside the indirect question." },
-  { tokens:["acontecer","que","ia","diria","isto","quem"], correct:"Quem diria que isto ia acontecer?", en:"Who'd have thought this would happen?", focus:"question", level:"B2+", rule:"Rhetorical 'Quem diria que...' with the conditional 'diria'; 'ia acontecer' = would happen." },
-  { tokens:["que","tão","chegar","é","conseguiste","cedo","como"], correct:"Como é que conseguiste chegar tão cedo?", en:"How did you manage to get here so early?", focus:"question", level:"B2+", rule:"'Como é que' + 'conseguir' + infinitive (to manage to)." },
-  { tokens:["ao","irmos","noite","tal","cinema","à","logo","que"], correct:"Que tal irmos ao cinema logo à noite?", en:"How about going to the cinema tonight?", focus:"question", level:"B2+", rule:"'Que tal' + personal infinitive ('irmos') for suggestions. 'Logo à noite' = tonight (later today)." },
-  { tokens:["é","farias","no","que","que","o","lugar","meu"], correct:"O que é que farias no meu lugar?", en:"What would you do in my place?", focus:"question", level:"B2+", rule:"'O que é que' + conditional 'farias' for a hypothetical." },
-  { tokens:["casaco","este","a","pertence","quem","que","é"], correct:"A quem é que pertence este casaco?", en:"Who does this coat belong to?", focus:"question", level:"B2+", rule:"'Pertencer a': the preposition fronts with 'quem' ('a quem')." },
+  { tokens:["importas","não","esperar","bocadinho","um","de","te"], correct:"Não te importas de esperar um bocadinho?", en:"Would you mind waiting a moment?", focus:"question", level:"B1", rule:"'Importar-se de' + infinitive; 'não' triggers proclisis ('não te importas'). 'Um bocadinho' = a little while." },
+  { tokens:["de","ele","onde","fazes","está","ideia"], correct:"Fazes ideia de onde ele está?", en:"Do you have any idea where he is?", focus:"question", level:"B1", rule:"'Fazer ideia de' + indirect question; no inversion inside the indirect question." },
+  { tokens:["acontecer","que","ia","diria","isto","quem"], correct:"Quem diria que isto ia acontecer?", en:"Who'd have thought this would happen?", focus:"question", level:"B2", rule:"Rhetorical 'Quem diria que...' with the conditional 'diria'; 'ia acontecer' = would happen." },
+  { tokens:["que","tão","chegar","é","conseguiste","cedo","como"], correct:"Como é que conseguiste chegar tão cedo?", en:"How did you manage to get here so early?", focus:"question", level:"A2", rule:"'Como é que' + 'conseguir' + infinitive (to manage to)." },
+  { tokens:["ao","irmos","noite","tal","cinema","à","logo","que"], correct:"Que tal irmos ao cinema logo à noite?", en:"How about going to the cinema tonight?", focus:"question", level:"B1", rule:"'Que tal' + personal infinitive ('irmos') for suggestions. 'Logo à noite' = tonight (later today)." },
+  { tokens:["é","farias","no","que","que","o","lugar","meu"], correct:"O que é que farias no meu lugar?", en:"What would you do in my place?", focus:"question", level:"B1", rule:"'O que é que' + conditional 'farias' for a hypothetical." },
+  { tokens:["casaco","este","a","pertence","quem","que","é"], correct:"A quem é que pertence este casaco?", en:"Who does this coat belong to?", focus:"question", level:"A2", rule:"'Pertencer a': the preposition fronts with 'quem' ('a quem')." },
   // ── GENERAL (focus: "general") — 64 items ────────────────────────────────────
   // Sourced from PHRASES and IDIOMS arrays — 4–7 tokens, unambiguous word order
   // rule field: per-item explanation of the key word-order or grammatical point
@@ -3985,11 +4000,11 @@ const WORD_ORDER_ITEMS = [
   { tokens:["preferia","um","quarto","com","vista","para","o","mar"], correct:"Preferia um quarto com vista para o mar.", en:"I would prefer a room with a sea view.", focus:"general", level:"B1", rule:"Imperfect as polite conditional: 'preferia' (imperfect of preferir) is used in EP to soften a request — equivalent to 'I would prefer'. This is more natural in spoken EP than the conditional 'preferiria'." },
   { tokens:["não","me","lembro","de","onde","deixei","o","carro"], correct:"Não me lembro de onde deixei o carro.", en:"I don't remember where I left the car.", focus:"general", level:"B1", rule:"Negation + proclisis + embedded indirect question: 'não' triggers proclisis ('não me lembro'). 'Lembrar-se de' keeps its 'de' before the embedded question ('de onde deixei o carro'); in speech the 'de' is often dropped." },
   { tokens:["a","que","distância","fica","daqui"], correct:"A que distância fica daqui?", en:"How far is it from here?", focus:"general", level:"B1", rule:"Distance question: the question phrase 'a que distância' (at what distance) comes first, then the verb 'fica'. 'Daqui' = de + aqui (from here). The subject is dropped." },
-  // ── GENERAL — B2+ additions ──
-  { tokens:["oxalá","que","não","haja","greve","amanhã"], correct:"Oxalá que não haja greve amanhã.", en:"Let's hope there's no strike tomorrow.", focus:"general", level:"B2+", rule:"'Oxalá (que)' + subjunctive: 'oxalá' expresses a wish and requires the present subjunctive ('haja' from 'haver'). The 'que' after 'oxalá' is optional but common. Negation 'não' precedes the verb in the subjunctive." },
-  { tokens:["se","soubesse","teria","trazido","mais","dinheiro"], correct:"Se soubesse, teria trazido mais dinheiro.", en:"Had I known, I would have brought more money.", focus:"general", level:"B2+", rule:"Contrary-to-fact conditional: 'se' + imperfect subjunctive ('soubesse') in the condition clause; conditional perfect ('teria trazido') in the main clause. The standard past counterfactual is 'se' + pluperfect subjunctive ('Se tivesse sabido, teria/tinha trazido…'); with stative verbs such as saber, the imperfect subjunctive 'Se soubesse' is also common for a past situation. In speech, 'tinha trazido' usually replaces 'teria trazido'." },
-  { tokens:["por","mais","que","tente","não","consigo"], correct:"Por mais que tente, não consigo.", en:"However much I try, I can't manage it.", focus:"general", level:"B2+", rule:"'Por mais que' + subjunctive: this concessive structure ('however much/no matter how') requires the present subjunctive ('tente'). The main clause uses the indicative ('não consigo')." },
-  { tokens:["embora","seja","caro","vale","a","pena"], correct:"Embora seja caro, vale a pena.", en:"Although it's expensive, it's worth it.", focus:"general", level:"B2+", rule:"'Embora' + subjunctive: the concessive conjunction 'embora' (although) always triggers the subjunctive ('seja' from 'ser'). Subject 'isso' is dropped. Main clause 'vale a pena' (it's worth it) is a fixed expression." },
+  // ── GENERAL — B2–C1 additions (re-levelled to the Referencial Camões in v4.1.0) ──
+  { tokens:["oxalá","que","não","haja","greve","amanhã"], correct:"Oxalá que não haja greve amanhã.", en:"Let's hope there's no strike tomorrow.", focus:"general", level:"B1", rule:"'Oxalá (que)' + subjunctive: 'oxalá' expresses a wish and requires the present subjunctive ('haja' from 'haver'). The 'que' after 'oxalá' is optional but common. Negation 'não' precedes the verb in the subjunctive." },
+  { tokens:["se","soubesse","teria","trazido","mais","dinheiro"], correct:"Se soubesse, teria trazido mais dinheiro.", en:"Had I known, I would have brought more money.", focus:"general", level:"B2", rule:"Contrary-to-fact conditional: 'se' + imperfect subjunctive ('soubesse') in the condition clause; conditional perfect ('teria trazido') in the main clause. The standard past counterfactual is 'se' + pluperfect subjunctive ('Se tivesse sabido, teria/tinha trazido…'); with stative verbs such as saber, the imperfect subjunctive 'Se soubesse' is also common for a past situation. In speech, 'tinha trazido' usually replaces 'teria trazido'." },
+  { tokens:["por","mais","que","tente","não","consigo"], correct:"Por mais que tente, não consigo.", en:"However much I try, I can't manage it.", focus:"general", level:"B2", rule:"'Por mais que' + subjunctive: this concessive structure ('however much/no matter how') requires the present subjunctive ('tente'). The main clause uses the indicative ('não consigo')." },
+  { tokens:["embora","seja","caro","vale","a","pena"], correct:"Embora seja caro, vale a pena.", en:"Although it's expensive, it's worth it.", focus:"general", level:"B1", rule:"'Embora' + subjunctive: the concessive conjunction 'embora' (although) always triggers the subjunctive ('seja' from 'ser'). Subject 'isso' is dropped. Main clause 'vale a pena' (it's worth it) is a fixed expression." },
   // v3.5.13 additions
   { tokens:["tudo","bom","dia","bem"], correct:"Bom dia, tudo bem?", en:"Good morning, how are things?", focus:"general", level:"A1", rule:"Fixed greeting: 'bom dia' + 'tudo bem?', the everyday EP opener." },
   { tokens:["café","um","nata","favor","e","de","pastel","um","por"], correct:"Um café e um pastel de nata, por favor.", alts:["Um pastel de nata e um café por favor.", "Por favor um café e um pastel de nata.", "Por favor um pastel de nata e um café."], en:"A coffee and a custard tart, please.", focus:"general", level:"A1", rule:"Ordering: noun phrases joined by 'e', then 'por favor'. The two items may swap." },
@@ -4016,15 +4031,15 @@ const WORD_ORDER_ITEMS = [
   { tokens:["melhor","embora","é","irmos"], correct:"É melhor irmos embora.", en:"We'd better go.", focus:"general", level:"B1", rule:"'É melhor' + personal infinitive ('irmos') marks who should act." },
   { tokens:["me","jeito","da","fim","dá","tarde","ao"], correct:"Dá-me jeito ao fim da tarde.", alts:["Ao fim da tarde dá-me jeito."], en:"Late afternoon suits me.", focus:"general", level:"B1", rule:"'Dar jeito a alguém' = to suit someone (EP); enclisis 'dá-me'. The time phrase may open the sentence." },
   { tokens:["há","nenhuma","pressa","não"], correct:"Não há pressa nenhuma.", alts:["Não há nenhuma pressa."], en:"There's no hurry at all.", focus:"general", level:"B1", rule:"Double negation: 'não' + 'nenhuma' after the noun for emphasis (also 'não há nenhuma pressa')." },
-  { tokens:["te","vale","a","não","pena","preocupares"], correct:"Não vale a pena preocupares-te.", en:"It's not worth worrying.", focus:"general", level:"B2+", rule:"'Valer a pena' + personal infinitive ('preocupares-te') names who would worry." },
-  { tokens:["de","ser","muito","por","tem","que","custe"], correct:"Por muito que custe, tem de ser.", alts:["Tem de ser por muito que custe."], en:"However hard it is, it has to be done.", focus:"general", level:"B2+", rule:"'Por muito que' + subjunctive ('custe') = however much. The clauses may swap." },
-  { tokens:["cheguei","começou","a","chover","mal"], correct:"Mal cheguei, começou a chover.", alts:["Começou a chover mal cheguei."], en:"As soon as I arrived, it started raining.", focus:"general", level:"B2+", rule:"'Mal' + preterite = as soon as. The clauses may swap." },
-  { tokens:["ter","me","dera","quem","tempo","mais"], correct:"Quem me dera ter mais tempo.", en:"I wish I had more time.", focus:"general", level:"B2+", rule:"Fixed wish formula 'quem me dera' + infinitive (or + que + subjunctive)." },
-  { tokens:["que","ideia","fazia","não","tu","de","eras"], correct:"Não fazia ideia de que eras tu.", en:"I had no idea it was you.", focus:"general", level:"B2+", rule:"'Fazer ideia de que' = to have an idea that; the imperfect for a past state." },
-  { tokens:["que","vamos","à","chova","praia","ainda"], correct:"Ainda que chova, vamos à praia.", alts:["Vamos à praia ainda que chova."], en:"Even if it rains, we're going to the beach.", focus:"general", level:"B2+", rule:"'Ainda que' + subjunctive = even if. The clauses may swap." },
-  { tokens:["capaz","vi","jurar","que","de","o","era"], correct:"Era capaz de jurar que o vi.", en:"I could have sworn I saw him.", focus:"general", level:"B2+", rule:"'Era capaz de' + infinitive = I could / I'd be inclined to (colloquial EP). 'Que' triggers proclisis ('que o vi')." },
-  { tokens:["para","olhou","nem","sequer","mim"], correct:"Nem sequer olhou para mim.", en:"He didn't even look at me.", focus:"general", level:"B2+", rule:"'Nem sequer' = not even; it goes before the verb. 'Olhar para' = to look at." },
-  { tokens:["desculpa","bem","ficava","pedir","lhe"], correct:"Ficava-lhe bem pedir desculpa.", en:"It would do him credit to apologise.", focus:"general", level:"B2+", rule:"'Ficar bem a alguém' = to befit someone; the imperfect 'ficava' softens it like a conditional, with enclisis ('ficava-lhe')." },
+  { tokens:["te","vale","a","não","pena","preocupares"], correct:"Não vale a pena preocupares-te.", en:"It's not worth worrying.", focus:"general", level:"B1", rule:"'Valer a pena' + personal infinitive ('preocupares-te') names who would worry." },
+  { tokens:["de","ser","muito","por","tem","que","custe"], correct:"Por muito que custe, tem de ser.", alts:["Tem de ser por muito que custe."], en:"However hard it is, it has to be done.", focus:"general", level:"C1", rule:"'Por muito que' + subjunctive ('custe') = however much. The clauses may swap." },
+  { tokens:["cheguei","começou","a","chover","mal"], correct:"Mal cheguei, começou a chover.", alts:["Começou a chover mal cheguei."], en:"As soon as I arrived, it started raining.", focus:"general", level:"B1", rule:"'Mal' + preterite = as soon as. The clauses may swap." },
+  { tokens:["ter","me","dera","quem","tempo","mais"], correct:"Quem me dera ter mais tempo.", en:"I wish I had more time.", focus:"general", level:"C1", rule:"Fixed wish formula 'quem me dera' + infinitive (or + que + subjunctive)." },
+  { tokens:["que","ideia","fazia","não","tu","de","eras"], correct:"Não fazia ideia de que eras tu.", en:"I had no idea it was you.", focus:"general", level:"B1", rule:"'Fazer ideia de que' = to have an idea that; the imperfect for a past state." },
+  { tokens:["que","vamos","à","chova","praia","ainda"], correct:"Ainda que chova, vamos à praia.", alts:["Vamos à praia ainda que chova."], en:"Even if it rains, we're going to the beach.", focus:"general", level:"B1", rule:"'Ainda que' + subjunctive = even if. The clauses may swap." },
+  { tokens:["capaz","vi","jurar","que","de","o","era"], correct:"Era capaz de jurar que o vi.", en:"I could have sworn I saw him.", focus:"general", level:"B2", rule:"'Era capaz de' + infinitive = I could / I'd be inclined to (colloquial EP). 'Que' triggers proclisis ('que o vi')." },
+  { tokens:["para","olhou","nem","sequer","mim"], correct:"Nem sequer olhou para mim.", en:"He didn't even look at me.", focus:"general", level:"B1", rule:"'Nem sequer' = not even; it goes before the verb. 'Olhar para' = to look at." },
+  { tokens:["desculpa","bem","ficava","pedir","lhe"], correct:"Ficava-lhe bem pedir desculpa.", en:"It would do him credit to apologise.", focus:"general", level:"B2", rule:"'Ficar bem a alguém' = to befit someone; the imperfect 'ficava' softens it like a conditional, with enclisis ('ficava-lhe')." },
   // ── SUPERSTITIONS (focus: "general") ────────────────────────────────────────
   { tokens:["cruzar","facas","à","mesa","dá","azar"], correct:"Cruzar facas à mesa dá azar.", en:"Crossing knives on the table brings bad luck.", focus:"general", level:"A2", rule:"Infinitive as subject: 'cruzar' (the act of crossing) heads the subject noun phrase 'cruzar facas à mesa'. The subject precedes the verb 'dá' (gives/brings). No article before the infinitive-subject in this construction. Compare English 'crossing knives' → EP uses the bare infinitive, not a gerund." },
   { tokens:["entrar","com","o","pé","direito","dá","sorte"], correct:"Entrar com o pé direito dá sorte.", en:"Entering with the right foot brings good luck.", focus:"general", level:"A2", rule:"Infinitive as subject: bare infinitive 'entrar' heads the subject phrase 'entrar com o pé direito'. Verb 'dá' (3rd person singular) agrees with the infinitive-subject as singular. The prepositional phrase 'com o pé direito' modifies the infinitive. Note the definite article before 'pé' — EP typically uses the article with body parts ('o pé', 'a mão')." },
@@ -4189,7 +4204,7 @@ const WordOrderTab = React.memo(function WordOrderTab({ level, speakListPT, onCo
   const [score, setScore] = useState({ firstTry: 0, retry: 0, missed: 0 });
   const [sessionDone, setSessionDone] = useState(false);
 
-  const userLevelIdx = LEVEL_ORDER[level] ?? 3;
+  const userLevelIdx = LEVEL_ORDER[level] ?? 5;
 
   // Filtered item pool respecting level and focus
   const eligibleIndices = useMemo(() => {
@@ -4460,9 +4475,8 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
 
   // Recompute available sources for current level
   const availableSources = useMemo(() => {
-    const s = ["phrases"];
-    if (level === "B1" || level === "B2+") s.push("idioms");
-    if (level === "B2+") s.push("numbers");
+    const s = ["phrases", "numbers"]; // v4.1.0: numbers from A1 (range set in buildDictationPool)
+    if (levelAtLeast(level, "B1")) s.push("idioms");
     return s;
   }, [level]);
 
@@ -4638,18 +4652,11 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
               );
             })}
           </div>
-          {level === "A1" && (
-            <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "6px 0 0", fontStyle: "italic" }}>A1: draws from Greetings & farewells and Politeness sections only.</p>
-          )}
-          {level === "A2" && (
-            <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "6px 0 0", fontStyle: "italic" }}>A2: draws from all Phrases sections.</p>
-          )}
-          {level === "B1" && (
-            <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "6px 0 0", fontStyle: "italic" }}>B1: Phrases and Idioms available.</p>
-          )}
-          {level === "B2+" && (
-            <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "6px 0 0", fontStyle: "italic" }}>B2+: Phrases, Idioms, and Numbers available.</p>
-          )}
+          <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "6px 0 0", fontStyle: "italic" }}>
+            {level === "A1" ? "A1: Phrases from Greetings & farewells and Politeness; numbers 0–100." :
+             level === "A2" ? "A2: all Phrases sections; numbers up to four digits." :
+             `${level}: Phrases, Idioms and all Numbers.`}
+          </p>
         </div>
         <button style={{ ...btn(true), alignSelf: "flex-start", fontSize: Math.max(13, fontSize), padding: "7px 20px" }} onClick={startSession}>
           ▶ Start session
@@ -4940,12 +4947,14 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
 
 // Tense names must match the keys returned by the API in conjugation.tenses[].name
 // These are the canonical tense names from buildConjugationPrompt.
-const QUIZ_TENSES_BY_LEVEL = {
-  "A1": ["Presente do Indicativo"],
-  "A2": ["Presente do Indicativo", "Pretérito Perfeito Simples", "Pretérito Imperfeito do Indicativo"],
-  "B1": ["Presente do Indicativo", "Pretérito Perfeito Simples", "Pretérito Imperfeito do Indicativo", "Futuro do Indicativo", "Condicional"],
-  "B2+": ["Presente do Indicativo", "Pretérito Perfeito Simples", "Pretérito Imperfeito do Indicativo", "Futuro do Indicativo", "Condicional", "Presente do Conjuntivo", "Pretérito Imperfeito do Conjuntivo"],
-};
+// v4.1.0: cumulative, by the Referencial Camões levels (see CONJ_LEVEL_GROUPS). Imperativo is left
+// out because it has four rows, not six.
+const _QT_A1 = ["Presente do Indicativo"];
+const _QT_A2 = [..._QT_A1, "Pretérito Perfeito Simples", "Pretérito Imperfeito do Indicativo"];
+const _QT_B1 = [..._QT_A2, "Futuro do Indicativo", "Condicional", "Presente do Conjuntivo", "Infinitivo Pessoal"];
+const _QT_B2 = [..._QT_B1, "Pretérito Imperfeito do Conjuntivo", "Futuro do Conjuntivo"];
+const _QT_C1 = [..._QT_B2, "Pretérito Mais-que-Perfeito"];
+const QUIZ_TENSES_BY_LEVEL = { "A1": _QT_A1, "A2": _QT_A2, "B1": _QT_B1, "B2": _QT_B2, "C1": _QT_C1, "C2": _QT_C1 };
 
 // Pronouns for the quiz — in order matching the API row indices [0..5]
 const QUIZ_PRONOUNS = ["eu", "tu", "ele/ela", "nós", "vocês", "eles/elas"];
@@ -9622,7 +9631,7 @@ const HELP_SECTIONS = [
   { id: "setup", group: "Getting started", title: "First-time setup", body: () => (<>
     <p>Open <b>⚙ Settings</b>, paste your <b>Anthropic API key</b> and press Save. The key powers the conversation partner, the Conjugator, S&H Vocab cards and AI grading in drills. Without it the chat is off, but the Lists and most drills still work.</p>
     <p>For natural European Portuguese voices, also paste an <b>Azure TTS key</b>, press Save, and type the key’s <b>region</b> (eastus) in the field that appears. This adds the voices Raquel, Fernanda and Duarte and makes Listening recordings possible. Without Azure, the app uses whatever voices your device has.</p>
-    <p>Then choose your <b>level</b> (A1, A2, B1 or B2+) at the top of the screen and start typing. Keys stay in this browser and are sent only to Anthropic and Azure. “Getting your API keys” explains where to obtain them.</p>
+    <p>Then choose your <b>level</b> (A1, A2, B1, B2, C1 or C2) at the top of the screen and start typing. Keys stay in this browser and are sent only to Anthropic and Azure. “Getting your API keys” explains where to obtain them.</p>
   </>) },
   { id: "keys", group: "Getting started", title: "Getting your API keys: what they do, where to get them, what they cost", body: () => (<>
     <p>The app uses two services. Each needs a key from its provider. Both are pay-for-what-you-use; neither is a monthly subscription to this app.</p>
@@ -9646,7 +9655,7 @@ const HELP_SECTIONS = [
     <p><b>↺ Clear</b> (or Clear chat) erases the conversation and starts fresh. It keeps your settings, lists and recordings.</p>
   </>) },
   { id: "style", group: "Conversation", title: "Level, register, corrections and topics", body: () => (<>
-    <p><b>Level</b> sets how hard the replies are: A1 uses short present-tense sentences; A2 adds the simple past; B1 uses natural sentences and varied tenses; B2+ answers entirely in colloquial Portuguese with no English unless you ask.</p>
+    <p><b>Level</b> uses the six levels of the Common European Framework (QECR), and its grammar follows the Camões Institute’s <i>Referencial Camões PLE</i>, the basis of the CAPLE exams. It sets how hard the replies are: A1 uses short present-tense sentences; A2 adds the pretérito perfeito and imperfeito; B1 adds the future, conditional and present subjunctive; B2 adds the imperfect and future subjunctive and answers in colloquial Portuguese with no English unless you ask; C1 and C2 use complex, idiomatic and finally native-level Portuguese. The same levels decide which tenses the Conjugator groups under each level, which tenses the Verb Quiz asks, which Word Order sentences appear, and which sources Cloze and Dictation offer.</p>
     <p><b>Register</b> (⚙ Settings): Standard is clear, textbook Portuguese. Colloquial sounds like a relaxed, educated Lisbon local, with everyday contractions such as “tou” and “pra”.</p>
     <p><b>Error correction</b> (⚙ Settings): Correct at end, Only if asked, or Never correct. <b>English translation</b> shows or hides the translation under each reply.</p>
     <p><b>Topics</b> (⚙ Settings): tap the subjects you want the conversation to lean towards, or add your own with + Add. Choosing Chip Carving also gives the partner a list of the correct European Portuguese carving terms.</p>
@@ -9676,7 +9685,7 @@ const HELP_SECTIONS = [
 
   // ── Listening practice
   { id: "record", group: "Listening practice", title: "Record a story for listening practice", body: () => (<>
-    <p>Write or choose an English text (a three-minute story is about 2,500 characters), set the level (A1–B2+) at the top, and paste the whole text into the chat with a request such as “Translate this into natural spoken European Portuguese at my level.” The box takes up to 6,000 characters and keeps your paragraphs. Shift+Enter starts a new line; Enter sends.</p>
+    <p>Write or choose an English text (a three-minute story is about 2,500 characters), set the level (A1–C2) at the top, and paste the whole text into the chat with a request such as “Translate this into natural spoken European Portuguese at my level.” The box takes up to 6,000 characters and keeps your paragraphs. Shift+Enter starts a new line; Enter sends.</p>
     <p>Under the reply, press <b>🎧</b>. The Portuguese part of the reply (not the English translation or any correction) is recorded once with the Azure voice and opens in the <b>🎧 Listening</b> tab. Pressing 🎧 again on the same reply opens the saved recording instead of recording it again.</p>
     <p>Recording needs an Azure key and region in ⚙ Settings; the device voice cannot be recorded. The voice used is the one selected when you press 🎧. 🔊 still reads a reply aloud without saving anything.</p>
   </>) },
@@ -9965,7 +9974,8 @@ function App() {
 function AppMain() {
 
   const [theme, setTheme] = useState(() => ls("pe_theme", "light"));
-  const [level, setLevel] = useState(() => ls("pe_level", "A2"));
+  // v4.1.0: a level saved as "B2+" (before C1 and C2 existed) becomes B2; anything unknown becomes A2.
+  const [level, setLevel] = useState(() => { const v = ls("pe_level", "A2"); return v === "B2+" ? "B2" : LEVELS.includes(v) ? v : "A2"; });
   const [correctionMode, setCorrectionMode] = useState(() => {
     const v = ls("pe_correction", "end");
     if (v === "inline") { lsSet("pe_correction", "end"); return "end"; }
@@ -10116,6 +10126,13 @@ function AppMain() {
   const chatAbortRef = useRef(null);
   const recognitionRef = useRef(null);
   const recognitionRestartCountRef = useRef(0);
+  const micHeardRef = useRef(false);   // v4.1.0: any speech (interim or final) in the current mic session
+  const [micNotice, setMicNotice] = useState("");
+  useEffect(() => {
+    if (!micNotice) return;
+    const id = setTimeout(() => setMicNotice(""), 8000);
+    return () => clearTimeout(id);
+  }, [micNotice]);
   const selectedVoiceRef = useRef(null);
   const intentionalStopRef = useRef(false);
   const enviarStopRef = useRef(false);
@@ -10233,7 +10250,12 @@ function AppMain() {
     r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 1;
+    // v4.1.0: events from a recognizer that is no longer the current one (stopped, errored or
+    // replaced) are ignored. A late onend from an old session used to start a new recognizer,
+    // so on iPhone the mic could keep reopening and would not turn off.
+    const stale = () => recognitionRef.current !== r;
     r.onresult = (e) => {
+      if (stale()) return;
       if (sendingRef.current) return;  // send already fired — discard late speech results
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -10246,10 +10268,23 @@ function AppMain() {
           interim += e.results[i][0].transcript;
         }
       }
+      if ((finalTranscriptRef.current + interim).trim()) micHeardRef.current = true;
       setInput((finalTranscriptRef.current + (interim ? " " + interim : "")).trim());
     };
     r.onerror = (ev) => {
+      if (stale()) return;
       if (!intentionalStopRef.current && ev.error === "no-speech") return;
+      // v4.1.0: say why the mic stopped
+      if (!intentionalStopRef.current) {
+        const why = {
+          "aborted": "The mic heard nothing. Tap 🎤 to try again.",
+          "not-allowed": "The microphone or speech recognition is blocked for this page. Allow microphone access for this site in your browser settings.",
+          "service-not-allowed": "Speech recognition is not available. Allow microphone access for this site, and check that dictation is turned on for the device.",
+          "audio-capture": "No microphone was found.",
+          "network": "Speech recognition needs an internet connection.",
+        }[ev.error] || `The mic stopped (${ev.error || "unknown error"}). Tap 🎤 to try again.`;
+        setMicNotice(why);
+      }
       // Clear all mic state on any non-recoverable SR error to prevent stale refs
       // across sessions. Note: onend may not fire after certain error types.
       finalTranscriptRef.current = "";
@@ -10258,7 +10293,17 @@ function AppMain() {
       setListening(false);
     };
     r.onend = () => {
+      if (stale()) return;
       if (!intentionalStopRef.current) {
+        // v4.1.0: nothing heard at all in this session: stop and say so, instead of reopening
+        // the recognizer up to five times in silence. Restarts below still bridge pauses once
+        // some speech has been heard.
+        if (!micHeardRef.current) {
+          recognitionRef.current = null;
+          setListening(false);
+          setMicNotice("The mic heard nothing. Tap 🎤 to try again.");
+          return;
+        }
         if (restartCountRef && restartCountRef.current >= 5) {
           setListening(false);
           console.warn("[pe] Speech recognition stopped after 5 consecutive restarts without a result.");
@@ -10293,12 +10338,26 @@ function AppMain() {
     // requires SpeechRecognition.start() to occur within the user gesture, so the
     // teardown cannot be deferred behind a timeout.
     stopSpeaking();
+    // v4.1.0: end any recognizer still running before starting a new one.
+    const old = recognitionRef.current;
+    recognitionRef.current = null;
+    try { old?.abort(); } catch {}
+    setMicNotice("");
     intentionalStopRef.current = false;
+    enviarStopRef.current = false;
+    micHeardRef.current = false;
     finalTranscriptRef.current = "";
     recognitionRestartCountRef.current = 0;
     const r = createRecognition(SR, speechLang, recognitionRestartCountRef);
     recognitionRef.current = r;
-    r.start();
+    try {
+      r.start();
+    } catch (err) {
+      recognitionRef.current = null;
+      setListening(false);
+      setMicNotice("The mic could not start. Wait a second and tap 🎤 again.");
+      return;
+    }
     setListening(true);
   };
 
@@ -10310,7 +10369,9 @@ function AppMain() {
     const r = recognitionRef.current;
     recognitionRef.current = null;
     finalTranscriptRef.current = "";
-    r?.stop();
+    // v4.1.0: abort, not stop. The text is already captured above, and abort ends the session
+    // (and releases the mic) at once; stop() could leave it running on iPhone.
+    try { r?.abort(); } catch {}
     setListening(false);
     if (capturedText) {
       sendMessageRef.current?.(capturedText, true);  // true = calledFromStop, skip mic teardown
@@ -10605,7 +10666,7 @@ function AppMain() {
       recognitionRef.current = null;
       finalTranscriptRef.current = "";
       setListening(false);
-      r2?.stop();
+      try { r2?.abort(); } catch {} // v4.1.0: text is read from the box below; end the session at once
     }
     // Use DOM value as authoritative text source — bypasses React state render lag.
     const domText = (inputRef.current?.value || "").trim();
@@ -12838,6 +12899,13 @@ function AppMain() {
       {/* Footer */}
       {(activePanel !== "lists" && activePanel !== "verblookup" && activePanel !== "vocab" && activePanel !== "listening" && activePanel !== "settings") && (
       <div style={{ padding: isNarrow ? "8px 10px" : "10px 16px", borderTop: "1px solid var(--color-border-tertiary)", display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+        {/* Why the mic stopped (v4.1.0); clears itself after 8 s or on the next tap */}
+        {micNotice && (
+          <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", background: "var(--color-background-info)", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)" }}>
+            <span style={{ flex: 1 }}>{micNotice}</span>
+            <button onClick={() => setMicNotice("")} aria-label="Dismiss" style={{ border: "none", background: "none", cursor: "pointer", color: "var(--color-text-tertiary)", fontSize: 14, padding: "0 2px" }}>✕</button>
+          </div>
+        )}
         {!apiKey && messages.length > 0 && (
           <div style={{ padding: "6px 10px", background: "var(--color-background-warning)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-warning)" }}>
             ⚠ No API key — open <strong>{isNarrow ? "More → ⚙ Settings" : "⚙ Settings"}</strong> and paste your Anthropic key to start chatting.
@@ -13120,8 +13188,8 @@ const CLOZE_SOURCE_LABELS = {
 // Return all available cloze sources given the current level.
 function clozeAvailableSources(level) {
   const s = ["phrases", "opposites"];
-  if (level === "B1" || level === "B2+") s.push("idioms");
-  if (level === "B2+") s.push("slang");
+  if (levelAtLeast(level, "B1")) s.push("idioms");
+  if (levelAtLeast(level, "B1")) s.push("slang"); // v4.1.0: the Referencial Camões lists informal words (puto, velhote) from B1
   return s;
 }
 
@@ -13418,7 +13486,6 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
           </div>
           <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "6px 0 0", fontStyle: "italic" }}>
             {level === "A1" || level === "A2" ? "Phrases and Opposites sentences available at this level." :
-             level === "B1" ? "Phrases, Opposites, and Idioms available." :
              "All sources available: Phrases, Opposites, Idioms, and Slang examples."}
           </p>
         </div>
