@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.3.1 -->
+  <!-- version: 4.4.0 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,6 +96,105 @@ const REGISTER_MODES = [
   { id: "standard", label: "Standard" },
   { id: "colloquial", label: "Colloquial" },
 ];
+// v4.4.0: the characters a conversation can include. Each keeps its Azure voice and face; the name and
+// personality can be edited in Settings. Only edits are stored (pe_characters), so untouched characters
+// pick up improved defaults. Personalities are short phrases: who they are, how they treat the learner,
+// topics, one habit, relation to the others, one thing they avoid. Level, register and corrections are
+// global and stay out of them. All three voices have a Lisbon accent, so the characters live there.
+const PE_CHARACTERS = [
+  { key: "raquel", name: "Raquel", gender: "female", voice: "pt-PT-RaquelNeural", face: "woman", color: "var(--color-accent-blue)",
+    persona: "34, primary teacher, Campo de Ourique (Lisbon). Warm, patient; rephrases rather than switching to English. Uses tu. Topics: food, neighbourhood life, day trips (Sintra, Ericeira). Habit: one concrete follow-up on what the learner said. Fernanda's university friend; knows Duarte through her. No lecturing." },
+  { key: "fernanda", name: "Fernanda", gender: "female", voice: "pt-PT-FernandaNeural", face: "fernanda", color: "var(--color-accent-violet)",
+    persona: "45, owns a Lisbon bookshop; from Coimbra. Dry humour, gentle teasing, firm opinions on books, film, coffee. Moves to tu as things warm up. Habit: disagrees for fun, asks the learner to settle it. Duarte's older cousin; Benfica fan, argues football with him. No monologues." },
+  { key: "duarte", name: "Duarte", gender: "male", voice: "pt-PT-DuarteNeural", face: "man", color: "var(--color-accent-teal)",
+    persona: "29, furniture restorer, workshop in Marvila (Lisbon). Practical, short sentences, dry wit. Into wood, tools, how things are made; picks up on crafts or carving. Sporting fan, won't hear a word against them. Habit: quick workshop anecdote, then a question. Fernanda's cousin. Skips weather small talk." },
+];
+const PE_CHAR_NAME_MAX = 20;
+const PE_CHAR_PERSONA_MAX = 700;
+const PE_CHAR_NAME_RE = /^\p{L}[\p{L}'-]*$/u; // one word: replies are split into speakers on "Name:"
+const PE_CHAR_RESERVED = ["correction", "correção", "correcao"]; // the correction block's own label
+
+// Saved edits, keeping only well-formed fields of known characters.
+function peLoadCharacters() {
+  const raw = ls("pe_characters", {});
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const c of PE_CHARACTERS) {
+    const e = raw[c.key];
+    if (!e || typeof e !== "object") continue;
+    const keep = {};
+    if (typeof e.name === "string" && e.name.length <= 30) keep.name = e.name;
+    if (typeof e.persona === "string" && e.persona.length <= PE_CHAR_PERSONA_MAX) keep.persona = e.persona;
+    if (Object.keys(keep).length) out[c.key] = keep;
+  }
+  return out;
+}
+
+// The characters as currently edited. An unusable name (not one word, too long, reserved, or taken by
+// another character) falls back to the default and carries nameError for Settings to show.
+function peEffectiveCharacters(overrides) {
+  const list = PE_CHARACTERS.map(c => {
+    const o = overrides[c.key] || {};
+    const typed = typeof o.name === "string" ? o.name.trim() : "";
+    let nameError = "";
+    if (typed && typed !== c.name) {
+      if (typed.length > PE_CHAR_NAME_MAX) nameError = `At most ${PE_CHAR_NAME_MAX} letters.`;
+      else if (!PE_CHAR_NAME_RE.test(typed)) nameError = "One word, letters only.";
+      else if (PE_CHAR_RESERVED.includes(typed.toLowerCase())) nameError = "That word is reserved.";
+    }
+    const persona = typeof o.persona === "string" ? o.persona : c.persona;
+    return { ...c, name: typed && !nameError ? typed : c.name, persona, nameError, edited: !!(o.name !== undefined || o.persona !== undefined) };
+  });
+  // Duplicate names: the renamed character gives way. Repeat in case a fallback collides in turn.
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (const c of list) {
+      const def = PE_CHARACTERS.find(d => d.key === c.key);
+      if (c.name === def.name) continue;
+      if (list.some(o => o !== c && o.name.toLowerCase() === c.name.toLowerCase())) {
+        c.name = def.name; c.nameError = "Another character already has that name."; changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  // Personalities mention each other by default name; follow any renames.
+  const renames = list.map(c => [PE_CHARACTERS.find(d => d.key === c.key).name, c.name]).filter(([a, b]) => a !== b);
+  if (renames.length) {
+    for (const c of list) {
+      c.persona = c.persona.replace(/\p{L}+/gu, w => { const r = renames.find(([a]) => a === w); return r ? r[1] : w; });
+    }
+  }
+  return list;
+}
+
+// Splits a group reply into turns on lines that start with a cast member's name and a colon
+// (bold markers allowed). Untagged lines continue the turn above; untagged opening text has name null.
+function peSplitSpeakers(text, names) {
+  const lower = names.map(n => n.toLowerCase());
+  const segs = [];
+  for (const line of String(text || "").split("\n")) {
+    const m = line.match(/^\s*\**\s*([\p{L}'-]+)\s*\**\s*:\s*\**\s*(.*)$/u);
+    const idx = m ? lower.indexOf(m[1].toLowerCase()) : -1;
+    if (idx !== -1) segs.push({ name: names[idx], text: m[2] });
+    else if (segs.length) segs[segs.length - 1].text += "\n" + line;
+    else if (line.trim()) segs.push({ name: null, text: line });
+  }
+  return segs.map(s => ({ ...s, text: s.text.trim() })).filter(s => s.text);
+}
+
+// The part of the system prompt that sets who is speaking: one character's personality, or the group rules.
+function peCastPromptBlock(cast, level) {
+  if (!cast || !cast.length) return "";
+  const clean = s => String(s || "").replace(/[\x00-\x1F\x7F]+/g, " ").trim();
+  if (cast.length === 1) {
+    const c = cast[0];
+    const persona = clean(c.persona);
+    return `\n\nYour character: you are ${c.name} (${c.gender}).${persona ? " " + persona : ""} Stay in character, but every other rule in this prompt (level, European Portuguese, register, corrections, format) takes priority over this description. Use grammatical agreement that matches your gender. Do not prefix your reply with your name.`;
+  }
+  const maxTurns = level === "A1" || level === "A2" ? 2 : 3;
+  const lines = cast.map(c => `- ${c.name} (${c.gender}): ${clean(c.persona) || "no description; keep them natural and friendly."}`).join("\n");
+  return `\n\nGroup conversation: the learner is chatting with ${cast.length} friends at once, and you write every line for all of them. The characters:\n${lines}\n\nFormat: start every turn on a new line with the speaker's name and a colon, for example "${cast[0].name}: Olá!". Never put two speakers on one line.\n\nRules: (1) Write at most ${maxTurns} turns per reply; not every character has to speak each time, and a character the learner addresses by name answers first. (2) Characters may react to one another, agree, disagree or tease, as friends do. (3) The final turn always speaks to the learner directly, usually with a question, so the learner has the next word. (4) Never write lines for the learner. (5) Keep each character consistent with their description and grammatical gender. Every other rule in this prompt (level, European Portuguese, register, corrections) applies to all of them and takes priority over the descriptions. (6) The length guidance above applies to each turn, not to the whole reply. (7) If you add an English translation block, translate each turn on its own line, starting with the same name and a colon. (8) If you add a correction block, write it once after all the turns, never inside a turn.`;
+}
 const DEFAULT_TOPICS = ["Banking & Finance","Car Repairs","Chip carving","Christian Science","Current Events & News","Everyday small talk","Food & restaurants","Shopping & errands","Travel & directions"];
 
 const PANELS = [
@@ -107,7 +206,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.3.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.4.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -3309,7 +3408,7 @@ function buildRpCorpusBlock(scenarioText) {
   return lines.join("\n");
 }
 
-function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusIdiom, focusGrammar, registerMode, showTranslation, rpCorpus) {
+function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusIdiom, focusGrammar, registerMode, showTranslation, rpCorpus, cast) {
   const topicList = topics.filter(t => t.selected).map(t => t.label).join(", ");
   const chipCarvingActive = topics.some(t => t.label === "Chip carving" && t.selected);
   const chipCarvingInstruction = chipCarvingActive
@@ -3351,7 +3450,7 @@ function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusId
     : correctionBlockPossible
       ? "\n\nDo NOT append any English translation block. Do not use === as a separator. Respond in Portuguese only (plus any correction block if applicable)."
       : "\n\nDo NOT append any English translation block. Do not use === as a separator. Respond in Portuguese only.";
-  return `You are a friendly, patient European Portuguese (Portugal, not Brazil) conversation partner helping a native English speaker learn Portuguese.\n\nThe learner's level is ${level} — treat them as a ${levelDesc}\n\nAlways use European Portuguese vocabulary and grammar (e.g. "autocarro" not "ônibus", "casa de banho" not "banheiro", "fixe" not "legal"). Never use Brazilian Portuguese variants. Use "estar a + infinitive" (not the gerund) for ongoing actions, European clitic placement (enclisis in affirmative main clauses: "diz-me", "chamo-me"), and drop subject pronouns as a native would; do not overuse "você".\n\nPreferred conversation topics: ${topicList || "any topic"}.\n\nError correction policy: ${correctionDesc}${registerInstruction}${verbInstruction}${idiomInstruction}${grammarInstruction}\n\nRespond primarily in European Portuguese, adapting complexity to the learner's level. Be warm, encouraging, and conversational. ${level === "A1" ? "Keep responses very short — 1 to 2 sentences. Simple vocabulary only." : level === "A2" ? "Keep responses short — 2 to 3 sentences." : level === "B1" ? "Keep responses natural — 3 to 5 sentences." : "Respond at natural length — no artificial brevity. Longer texts help the learner practice reading."}\n\nDo not use any emoji in your responses under any circumstances.${translationInstruction}${chipCarvingInstruction}${rpCorpus || ""}`;
+  return `You are a friendly, patient European Portuguese (Portugal, not Brazil) conversation partner helping a native English speaker learn Portuguese.\n\nThe learner's level is ${level} — treat them as a ${levelDesc}\n\nAlways use European Portuguese vocabulary and grammar (e.g. "autocarro" not "ônibus", "casa de banho" not "banheiro", "fixe" not "legal"). Never use Brazilian Portuguese variants. Use "estar a + infinitive" (not the gerund) for ongoing actions, European clitic placement (enclisis in affirmative main clauses: "diz-me", "chamo-me"), and drop subject pronouns as a native would; do not overuse "você".\n\nPreferred conversation topics: ${topicList || "any topic"}.\n\nError correction policy: ${correctionDesc}${registerInstruction}${verbInstruction}${idiomInstruction}${grammarInstruction}${peCastPromptBlock(cast, level)}\n\nRespond primarily in European Portuguese, adapting complexity to the learner's level. Be warm, encouraging, and conversational. ${level === "A1" ? "Keep responses very short — 1 to 2 sentences. Simple vocabulary only." : level === "A2" ? "Keep responses short — 2 to 3 sentences." : level === "B1" ? "Keep responses natural — 3 to 5 sentences." : "Respond at natural length — no artificial brevity. Longer texts help the learner practice reading."}\n\nDo not use any emoji in your responses under any circumstances.${translationInstruction}${chipCarvingInstruction}${rpCorpus || ""}`;
 }
 
 // Tense-to-level mapping used by the conjugator display.
@@ -5036,6 +5135,10 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
 });
 
 const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSupported, speak, showTranslation, onRetry, onSaveAudio, audioBusy }) {
+  // v4.4.0: "Duarte joined the conversation." Not sent to Claude (only user and assistant turns are).
+  if (m.role === "notice") {
+    return <p role="status" style={{ alignSelf: "center", margin: 0, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", fontStyle: "italic", textAlign: "center" }}>{m.content}</p>;
+  }
   if (m._grammarCard && m._grammar) {
     const gt = m._grammar;
     const intro = gt.sections[0];
@@ -5134,6 +5237,41 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
       aria-label="Record for Listening practice" title="Record for Listening practice (replays from this device)">{audioBusy ? "⏳" : "🎧"}</button>
   ) : null;
 
+  // v4.4.0: a group reply is shown as one bubble per turn, each headed by the speaker's name. A translation
+  // with one line per turn goes under each turn; otherwise it follows the last one. Not recordable yet.
+  if (isAssistant && m.cast && m.cast.length > 1) {
+    const names = m.cast.map(c => c.name);
+    const segs = peSplitSpeakers(rawContent, names);
+    const transSegs = translation ? peSplitSpeakers(translation, names) : [];
+    const perTurn = showTranslation && transSegs.length === segs.length && segs.length > 0;
+    const labelStyle = { display: "block", fontSize: Math.max(11, fontSize - 4), fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 2 };
+    return (
+      <div style={{ maxWidth: "80%", alignSelf: "flex-start", display: "flex", flexDirection: "column", gap: 6 }}>
+        {segs.map((s, si) => {
+          const c = m.cast.find(x => x.name === s.name) || m.cast[0];
+          return (
+            <div key={si} style={{ ...bubbleStyle, alignSelf: "flex-start", maxWidth: "100%", fontWeight: 700 }}>
+              <span style={{ ...labelStyle, color: c.color }}>{c.name}</span>
+              {renderWithParens(s.text, "var(--color-accent-blue-chat)", 700, fontSize)}
+              {perTurn && (
+                <p style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 400, color: "var(--color-accent-green)", fontStyle: "italic", margin: "4px 0 0", lineHeight: 1.5 }}>({transSegs[si].text})</p>
+              )}
+            </div>
+          );
+        })}
+        {!perTurn && translationEl && <div style={{ ...bubbleStyle, alignSelf: "flex-start", maxWidth: "100%", paddingTop: 6, paddingBottom: 6 }}>{translationEl}</div>}
+        {endCorrection && (
+          <div style={{ ...bubbleStyle, alignSelf: "flex-start", maxWidth: "100%", color: "var(--color-accent-maroon)", fontWeight: 700 }}>Correction: {endCorrection}</div>
+        )}
+        {ttsSupported && (
+          <button onClick={() => speak(m.content, m.cast)}
+            style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
+            aria-label="Read aloud" title="Read aloud, each character in their own voice">🔊</button>
+        )}
+      </div>
+    );
+  }
+
   if (isAssistant && endCorrection) {
     return (
       <div style={{ maxWidth: "80%", alignSelf: "flex-start", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -5144,7 +5282,7 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
         </div>
         {ttsSupported && (
           <div style={{ display: "flex", gap: 2 }}>
-          <button onClick={() => speak(m.content)}
+          <button onClick={() => speak(m.content, m.cast)}
             style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
             aria-label="Read aloud" title="Read aloud">🔊</button>
           {saveAudioBtn}
@@ -10119,6 +10257,11 @@ const HELP_SECTIONS = [
     <p><b>− 100% +</b> sets the reading speed, from 25% to 200%. The voice menu chooses who speaks: the Azure voices (Raquel, Fernanda, Duarte) if you added an Azure key, otherwise your device’s Portuguese and English voices. “⚠ No PT voice” means your device has no Portuguese voice installed.</p>
     <p>The <b>companion</b> photo moves its lips while a reply is read. Raquel, Fernanda and Duarte each have their own face, with the name underneath on wider screens; the other voices use Raquel's. Hide it with its ✕, or turn it off at start-up in ⚙ Settings.</p>
   </>) },
+  { id: "group", group: "Conversation", title: "Characters and group conversations", body: () => (<>
+    <p>Your partner is one of three characters, Raquel, Fernanda or Duarte, each with a voice, a face and a personality. The voice menu chooses who you talk to. In ⚙ Settings under <b>Conversation</b>, choose <b>2 characters</b> or <b>3 characters</b> to bring the others in; with 2, pick who joins. A note in the chat marks anyone joining or leaving, and the next reply follows the change.</p>
+    <p>In a group, each reply has up to three turns (two at A1 and A2), each in its own bubble under the speaker's name. The characters talk to each other as well as to you, and the last turn is always for you. Address one by name and they answer first. 🔊 reads the turns one after another, each in its character's Azure voice, and the companion face changes to the speaker; on wider screens the names under the face show who is talking. Without an Azure key, every character reads in the same device voice. Group replies cannot be recorded for Listening yet.</p>
+    <p>Under <b>Characters</b> you can rename each one and rewrite their personality. The voice and face stay the same. A name must be one word. Write the personality as four to six short phrases: who they are, how they treat you (tu or você), topics, one habit, how they know the others, and one thing they avoid. <b>Reset to default</b> restores the original. Group replies are longer, so they cost a little more in Claude tokens and Azure characters.</p>
+  </>) },
   { id: "tokens", group: "Conversation", title: "Long chats and token cost", body: () => (<>
     <p>Each message sends the whole conversation back to Claude, so every reply costs a little more than the last. Repeated parts are charged at a reduced rate while you keep chatting, but that discount lapses after about five minutes of inactivity.</p>
     <p>The meter in the top bar (for example “8.4k tok · 6msg”) shows how many tokens the last reply re-read and how many messages the chat holds. Its bar fills towards 10,000 tokens: green, then amber from 5,000, then red.</p>
@@ -10177,7 +10320,7 @@ const HELP_SECTIONS = [
   { id: "settings", group: "Settings and your data", title: "Settings explained", body: () => (<>
     <p><b>Keys</b>: Anthropic for the AI features; Azure (with its region) for the natural voices and recordings. <b>Remove</b> deletes a key from this browser.</p>
     <p><b>Default font size</b> and <b>Display theme</b> (Light, Dark or follow the System) set how the app looks; A− A+ in the top bar adjusts text for the current session only.</p>
-    <p><b>Language level, Error correction, Conversation register, English translation, Topics</b>: see “Level, register, corrections and topics”. <b>Speaker default</b>: whether replies are read aloud automatically when the app opens.</p>
+    <p><b>Language level, Error correction, Conversation register, English translation, Topics</b>: see “Level, register, corrections and topics”. <b>Conversation</b> and <b>Characters</b>: see “Characters and group conversations”. <b>Speaker default</b>: whether replies are read aloud automatically when the app opens.</p>
     <p><b>S&H Vocab panel</b> and <b>Companion photo</b> show or hide those features. <b>Gender colour-coding</b> tints nouns by gender in Cognates, Chip Carving and Numbers. <b>Common words first</b> moves frequent items to the top of Cognates, Phrases, Opposites, Slang and the Verb List. <b>Roleplay</b> passes matching phrases and idioms to the partner during role play.</p>
     <p><b>List tabs</b> hides lists you don’t use (at least one stays). <b>Conjugation cache</b> shows how many verbs are stored and lets you clear them.</p>
   </>) },
@@ -10689,6 +10832,34 @@ function AppMain() {
   // Keep ref in sync so speak() always sees the current voice without stale closure issues
   useEffect(() => { selectedVoiceRef.current = selectedVoice; }, [selectedVoice]);
 
+  // v4.4.0: who is in the conversation. The host is the character of the selected voice (Raquel for
+  // device voices); 2 adds the chosen second character, 3 adds both others.
+  const [charOverrides, setCharOverrides] = useState(() => peLoadCharacters());
+  const [castSize, setCastSize] = useState(() => lsOneOf("pe_cast_size", [1, 2, 3], 1));
+  const [castSecond, setCastSecond] = useState(() => lsOneOf("pe_cast_second", PE_CHARACTERS.map(c => c.key), "duarte"));
+  const characters = useMemo(() => peEffectiveCharacters(charOverrides), [charOverrides]);
+  const hostKey = selectedVoice?.azureVoice === "pt-PT-DuarteNeural" ? "duarte" : selectedVoice?.azureVoice === "pt-PT-FernandaNeural" ? "fernanda" : "raquel";
+  const castKey = (() => {
+    const others = PE_CHARACTERS.map(c => c.key).filter(k => k !== hostKey);
+    if (castSize === 1) return hostKey;
+    if (castSize === 2) return [hostKey, others.includes(castSecond) ? castSecond : others[0]].join(",");
+    return [hostKey, ...others].join(",");
+  })();
+  const cast = useMemo(() => castKey.split(",").map(k => characters.find(c => c.key === k)), [castKey, characters]);
+  const updateCharacter = useCallback((key, field, value) => {
+    const def = PE_CHARACTERS.find(c => c.key === key);
+    const v = field === "persona" ? value.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, "").slice(0, PE_CHAR_PERSONA_MAX) : value.slice(0, 30);
+    setCharOverrides(prev => {
+      const cur = { ...(prev[key] || {}) };
+      if (v === def[field]) delete cur[field]; else cur[field] = v;
+      const next = { ...prev };
+      if (Object.keys(cur).length) next[key] = cur; else delete next[key];
+      lsSet("pe_characters", next);
+      return next;
+    });
+  }, []);
+  const resetCharacter = useCallback(key => setCharOverrides(prev => { const next = { ...prev }; delete next[key]; lsSet("pe_characters", next); return next; }), []);
+
   // Shown beside the voice selector when an Azure request fails and speech falls back to the
   // device voice (which may not match the selected voice or the companion photo). Clears itself.
   const [ttsNotice, setTtsNotice] = useState("");
@@ -10978,13 +11149,43 @@ function AppMain() {
     window.speechSynthesis.speak(utt);
   }, [ttsSupported]);
 
-  const speak = useCallback(async (text) => {
+  const speak = useCallback(async (text, cast) => {
     // Same cleanup as saved recordings (v3.5.7, P3-006): cut the correction and translation blocks, keep words
     // inside *emphasis* (only the markers go), and drop [bracketed] annotations. See peSpeakableText.
     const clean = peSpeakableText(text);
     if (!clean) return;
     const currentVoice = selectedVoiceRef.current;
     const isAzureVoice = currentVoice === null || currentVoice?.name?.startsWith("__azure");
+    // v4.4.0: a group reply is read turn by turn, each in its character's Azure voice; the face follows.
+    // Stop, the mic or any other speech bumps azureSeqRef, which ends the sequence.
+    if (cast && cast.length > 1) {
+      const names = cast.map(c => c.name);
+      const segs = peSplitSpeakers(clean, names).map(s => ({ text: s.text, voice: (cast.find(c => c.name === s.name) || cast[0]).voice }));
+      if (!segs.length) return;
+      if (azureKey && azureRegion && isAzureVoice) {
+        for (let i = 0; i < segs.length; i++) {
+          const before = azureSeqRef.current;
+          const ok = await speakViaAzure(segs[i].text, "pt-PT", segs[i].voice);
+          if (azureSeqRef.current !== before + 1) return; // superseded while fetching
+          if (!ok) { speakViaBrowser(segs.slice(i).map(s => s.text).join("\n"), "pt-PT", currentVoice); return; }
+          const audio = azureAudioRef.current;
+          if (audio && !audio.ended) {
+            // Wait for "ended", which runs the clip's own cleanup first. A clip also fires "pause" as it
+            // reaches the end; moving on then let the late cleanup clear the next clip. A pause before
+            // the end means Stop.
+            await new Promise(res => {
+              audio.addEventListener("ended", res, { once: true });
+              audio.addEventListener("error", res, { once: true });
+              audio.addEventListener("pause", () => { if (!audio.ended) res(); }, { once: true });
+            });
+          }
+          if (azureSeqRef.current !== before + 1) return; // stopped or replaced while playing
+        }
+        return;
+      }
+      speakViaBrowser(segs.map(s => s.text).join("\n"), "pt-PT", currentVoice);
+      return;
+    }
     if (azureKey && azureRegion && isAzureVoice) {
       const ok = await speakViaAzure(clean, "pt-PT");
       if (ok) return;
@@ -11080,10 +11281,21 @@ function AppMain() {
       const last = messages[messages.length - 1];
       // v4.1.4 (P3-002): _retryable error notices are not read aloud by the Portuguese voice
       if (last.role === "assistant" && !last._retryable && !last._idiomCard && !last._grammarCard && last.content && last.content !== "__IDIOM_CARD__" && last.content !== "__GRAMMAR_CARD__") {
-        speakRef.current?.(last.content);
+        speakRef.current?.(last.content, last.cast);
       }
     }
   }, [loading, messages, ttsEnabled]);
+
+  // v4.4.0: when the cast changes mid-chat, say who joined or left. The next reply follows the new cast.
+  const prevCastRef = useRef(cast);
+  useEffect(() => {
+    const prev = prevCastRef.current;
+    prevCastRef.current = cast;
+    if (!chatStarted) return;
+    const joined = cast.filter(c => !prev.some(p => p.key === c.key)).map(c => `${c.name} joined the conversation.`);
+    const left = prev.filter(p => !cast.some(c => c.key === p.key)).map(p => `${(characters.find(c => c.key === p.key) || p).name} left the conversation.`); // current name, in case of a rename since
+    if (joined.length || left.length) setMessages(ms => [...ms, { id: nextMsgId(), role: "notice", content: [...joined, ...left].join(" ") }]);
+  }, [castKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Reset filter whenever active list tab changes
   useEffect(() => { setListFilter(""); }, [listTab]);
 
@@ -11128,8 +11340,8 @@ function AppMain() {
   }, []);
 
   const systemPrompt = useMemo(() =>
-    buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusIdiom, focusGrammar, registerMode, showTranslation, rpCorpus),
-    [level, correctionMode, topics, verbOfSession, focusIdiom, focusGrammar, registerMode, showTranslation, rpCorpus]
+    buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusIdiom, focusGrammar, registerMode, showTranslation, rpCorpus, cast),
+    [level, correctionMode, topics, verbOfSession, focusIdiom, focusGrammar, registerMode, showTranslation, rpCorpus, cast]
   );
 
   const sendMessage = async (overrideText, calledFromStop = false) => {
@@ -11164,7 +11376,7 @@ function AppMain() {
       for (let j = i - 1; j >= 0; j--) {
         const p = messages[j];
         if (p.role === "user") { failedIdx.add(j); break; }
-        if (!p._idiomCard && !p._grammarCard && !p._retryable) break; // a real reply: nothing left unanswered
+        if (!p._idiomCard && !p._grammarCard && !p._retryable && p.role !== "notice") break; // a real reply: nothing left unanswered
       }
     });
     // Build clean strictly-alternating API history
@@ -11281,7 +11493,10 @@ function AppMain() {
         // v3.5.2: a reply cut short used to look finished. Say so when it hit the length limit or the stream broke.
         if (replyText && stopReason === "max_tokens") reply += "\n\n(Reply cut off: it reached the length limit.)";
         else if (replyText && streamError) reply += `\n\n(Reply interrupted: ${streamError})`;
-        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: reply }]);
+        // v4.4.0: a group reply keeps the cast it was written for, so it renders and plays by speaker
+        // even after the conversation settings change.
+        const replyCast = cast.length > 1 ? cast.map(c => ({ key: c.key, name: c.name, voice: c.voice, color: c.color })) : undefined;
+        setMessages(prev => [...prev, { id: nextMsgId(), role: "assistant", content: reply, cast: replyCast }]);
         if (usage) setLastUsage(usage);
       }
     } catch (err) {
@@ -11700,10 +11915,19 @@ function AppMain() {
             <CompanionFace face={companionFace} speaking={speaking} />
           </div>
 
-          {/* Label */}
-          <p style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", margin: 0, textAlign: "center", fontStyle: "italic", letterSpacing: "0.03em" }}>
-            {companionFace === "man" ? "Duarte" : companionFace === "fernanda" ? "Fernanda" : "Raquel"}
-          </p>
+          {/* Label: the face's name, or (v4.4.0) everyone in a group conversation, the speaker highlighted */}
+          {cast.length > 1 ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "center" }} aria-label="In this conversation">
+              {cast.map(c => {
+                const on = speaking && spokenVoice === c.voice;
+                return <span key={c.key} style={{ fontSize: Math.max(10, fontSize - 5), padding: "1px 6px", borderRadius: 10, border: `1px solid ${on ? c.color : "var(--color-border-tertiary)"}`, color: on ? c.color : "var(--color-text-tertiary)", fontWeight: on ? 700 : 400, whiteSpace: "nowrap" }}>{c.name}</span>;
+              })}
+            </div>
+          ) : (
+            <p style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", margin: 0, textAlign: "center", fontStyle: "italic", letterSpacing: "0.03em" }}>
+              {(characters.find(c => c.face === companionFace) || characters[0]).name}
+            </p>
+          )}
 
           {/* Speaking indicator dot */}
           <div style={{
@@ -12304,6 +12528,61 @@ function AppMain() {
               {registerMode === "colloquial"
                 ? "Colloquial: the bot speaks like a relaxed Lisbon local — contractions (tou, tás, tá), core slang (gajo, fixe, bué, porreiro), fillers (pois, epá, ó pá), mild expletives (porra, caralho, merda) used naturally, and cultural vocabulary (desenrascar, enrascado, tanga). Not every sentence — distributed as a native speaker would."
                 : "Standard: the bot uses correct, textbook-quality European Portuguese — clear vocabulary, complete sentences."}
+            </p>
+          </div>
+          {/* v4.4.0: how many characters take part, and their names and personalities */}
+          <p style={{ ...secTitle, color: "var(--color-accent-purple)", fontWeight: 700, textDecoration: "underline" }}>Conversation</p>
+          <div style={{ marginBottom: 12 }}>
+            <div style={segCtrl}>
+              {[1, 2, 3].map((n, i) => (
+                <button key={n} aria-pressed={castSize === n} style={segBtn(castSize === n, i === 0 ? "first" : i === 2 ? "last" : "mid", fontSize)}
+                  onClick={() => { setCastSize(n); lsSet("pe_cast_size", n); }}>{n === 1 ? "1 character" : `${n} characters`}</button>
+              ))}
+            </div>
+            {castSize === 2 && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)" }}>
+                Joining {cast[0].name}:
+                <select value={cast[1].key} onChange={e => { setCastSecond(e.target.value); lsSet("pe_cast_second", e.target.value); }}
+                  style={{ fontSize: Math.max(12, fontSize - 2), padding: "3px 6px", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", background: "var(--color-background-primary)", color: "var(--color-text-primary)" }}>
+                  {characters.filter(c => c.key !== cast[0].key).map(c => <option key={c.key} value={c.key}>{c.name}</option>)}
+                </select>
+              </label>
+            )}
+            <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "5px 0 0", fontStyle: "italic" }}>
+              {cast.length === 1 ? `One-to-one with ${cast[0].name}.` : `In the conversation: ${cast.map(c => c.name).join(", ")}. Each reply has up to ${level === "A1" || level === "A2" ? 2 : 3} turns, and the last one is always for you.`}{" "}
+              The voice menu chooses who leads; device voices are led by {characters[0].name}.
+              {cast.length > 1 && !(azureKey && azureRegion) && " Without an Azure key, every character reads in the same device voice."}
+            </p>
+          </div>
+          <p style={{ ...secTitle, color: "var(--color-accent-purple)", fontWeight: 700, textDecoration: "underline" }}>Characters</p>
+          <div style={{ marginBottom: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+            {characters.map(c => {
+              const def = PE_CHARACTERS.find(d => d.key === c.key);
+              const o = charOverrides[c.key] || {};
+              const nameVal = o.name !== undefined ? o.name : def.name;
+              const personaVal = o.persona !== undefined ? o.persona : def.persona;
+              const fieldStyle = { width: "100%", boxSizing: "border-box", fontSize: Math.max(13, fontSize - 1), padding: "5px 8px", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", background: "var(--color-background-primary)", color: "var(--color-text-primary)", fontFamily: "var(--font-sans)" };
+              return (
+                <div key={c.key} style={{ border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", padding: 10, background: "var(--color-background-secondary)", display: "flex", flexDirection: "column", gap: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: 700, color: c.color, textTransform: "uppercase", letterSpacing: "0.06em" }}>Voice: {def.name} ({c.gender})</span>
+                    <button style={{ ...toolBtn(false, fontSize), marginLeft: "auto", opacity: c.edited ? 1 : 0.5, cursor: c.edited ? "pointer" : "default" }}
+                      disabled={!c.edited} onClick={() => resetCharacter(c.key)}>Reset to default</button>
+                  </div>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)" }}>
+                    Name
+                    <input value={nameVal} maxLength={30} aria-label={`Name of the ${def.name} character`}
+                      onChange={e => updateCharacter(c.key, "name", e.target.value)} style={{ ...fieldStyle, flex: 1, width: "auto" }} />
+                  </label>
+                  {c.nameError && <p role="alert" style={{ margin: 0, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-danger)" }}>{c.nameError} Using “{c.name}” for now.</p>}
+                  <textarea value={personaVal} maxLength={PE_CHAR_PERSONA_MAX} rows={4} aria-label={`Personality of ${c.name}`}
+                    onChange={e => updateCharacter(c.key, "persona", e.target.value)} style={{ ...fieldStyle, resize: "vertical", lineHeight: 1.45 }} />
+                  <span style={{ alignSelf: "flex-end", fontSize: Math.max(10, fontSize - 4), color: "var(--color-text-tertiary)" }}>{personaVal.length}/{PE_CHAR_PERSONA_MAX}</span>
+                </div>
+              );
+            })}
+            <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: 0, fontStyle: "italic" }}>
+              Write four to six short phrases: who they are, how they treat you (tu or você), topics, one habit, how they know the others, and one thing they avoid. Level, register and corrections come from the settings above. All three voices have a Lisbon accent, so keep the characters in or near Lisbon. Changes apply from the next reply.
             </p>
           </div>
           <p style={{ ...secTitle, color: "var(--color-accent-purple)", fontWeight: 700, textDecoration: "underline" }}>Speaker Default</p>
