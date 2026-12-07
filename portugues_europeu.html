@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.1.3 -->
+  <!-- version: 4.1.4 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.1.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.4", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -5821,6 +5821,10 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
     try { r?.abort(); } catch (_) {}
     setMicActive(false); setMicNotice("");
   }
+  // v4.1.4 (P3-001): abort the recognizer when the drill unmounts (list tab switch, Lists closed,
+  // Back), so the microphone does not stay open until the engine times out. The ref is cleared
+  // first so stale() drops late events; no setState here, because the component is gone.
+  React.useEffect(() => () => { const r = micRef.current; micRef.current = null; try { r?.abort(); } catch (_) {} }, []);
 
   function normText(s) {
     return stripDiacritics(s.toLowerCase().trim().replace(/^(o|a|os|as)\s+/, "").replace(/[.,?!;:]/g, "")).trim();
@@ -6113,6 +6117,10 @@ const MinimalPairs = React.memo(function MinimalPairs({
     try { r?.abort(); } catch (_) {}
     setMicActive(false); setMicNotice("");
   }
+  // v4.1.4 (P3-001): abort the recognizer when the drill unmounts (list tab switch, Lists closed,
+  // Back), so the microphone does not stay open until the engine times out. The ref is cleared
+  // first so stale() drops late events; no setState here, because the component is gone.
+  React.useEffect(() => () => { const r = micRef.current; micRef.current = null; try { r?.abort(); } catch (_) {} }, []);
 
   // Intentionally simpler than main chat SR (see createRecognition, v3.0.1–3.0.5 fix history).
   // Single-shot: stops on first final result. Does not use sendingRef/finalTranscriptRef/
@@ -8462,6 +8470,10 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
     try { r?.abort(); } catch (_) {}
     setMicActive(false); setMicNotice("");
   }
+  // v4.1.4 (P3-001): abort the recognizer when the drill unmounts (list tab switch, Lists closed,
+  // Back), so the microphone does not stay open until the engine times out. The ref is cleared
+  // first so stale() drops late events; no setState here, because the component is gone.
+  React.useEffect(() => () => { const r = micRef.current; micRef.current = null; try { r?.abort(); } catch (_) {} }, []);
 
   const currentItem = session ? allItems[session[sessionIdx]] : null;
   const currentDir = sessionDirs ? sessionDirs[sessionIdx] : "en-pt";
@@ -10303,6 +10315,9 @@ function AppMain() {
 
   // Load voices — they load async in most browsers
   useEffect(() => {
+    // v4.1.4 (P3-004): some embedded WebViews have no speechSynthesis; without this guard the
+    // effect throws and the error boundary replaces the whole app.
+    if (!window.speechSynthesis) return;
     const load = () => {
       const v = window.speechSynthesis.getVoices();
       if (v.length) {
@@ -10633,7 +10648,7 @@ function AppMain() {
   }, [azureKey, azureRegion, speakViaAzure, speakViaBrowser]);
 
   const stopSpeaking = useCallback(() => {
-    window.speechSynthesis.cancel();
+    if (window.speechSynthesis) window.speechSynthesis.cancel(); // v4.1.4 (P3-004): absent in some WebViews
     azureSeqRef.current++; // cancels any Azure request still in flight
     azureAbortRef.current?.abort(); azureAbortRef.current = null;
     if (azureAudioRef.current) {
@@ -10715,7 +10730,8 @@ function AppMain() {
   useEffect(() => {
     if (ttsEnabled && !loading && messages.length > 0) {
       const last = messages[messages.length - 1];
-      if (last.role === "assistant" && !last._idiomCard && !last._grammarCard && last.content && last.content !== "__IDIOM_CARD__" && last.content !== "__GRAMMAR_CARD__") {
+      // v4.1.4 (P3-002): _retryable error notices are not read aloud by the Portuguese voice
+      if (last.role === "assistant" && !last._retryable && !last._idiomCard && !last._grammarCard && last.content && last.content !== "__IDIOM_CARD__" && last.content !== "__GRAMMAR_CARD__") {
         speakRef.current?.(last.content);
       }
     }
@@ -10790,8 +10806,22 @@ function AppMain() {
     if (!apiKey) { enviarStopRef.current = false; return; } // v4.0.1: no key, nothing to send to; the text stays in the box
     const userMsg = { id: nextMsgId(), role: "user", content: text };
 
+    // v4.1.4 (P3-002): a retryable error notice is not a reply from Claude. Leave it, and the user
+    // turn it answered, out of the history, so later turns do not send the notice back as the
+    // model's own words and Retry does not send the failed turn twice.
+    const failedIdx = new Set();
+    messages.forEach((m, i) => {
+      if (!m._retryable) return;
+      failedIdx.add(i);
+      for (let j = i - 1; j >= 0; j--) {
+        const p = messages[j];
+        if (p.role === "user") { failedIdx.add(j); break; }
+        if (!p._idiomCard && !p._grammarCard && !p._retryable) break; // a real reply: nothing left unanswered
+      }
+    });
     // Build clean strictly-alternating API history
-    const rawHistory = messages.filter(m =>
+    const rawHistory = messages.filter((m, i) =>
+      !failedIdx.has(i) &&
       !m._idiomCard &&
       !m._grammarCard &&
       m.content !== "__IDIOM_CARD__" &&
@@ -11161,6 +11191,10 @@ function AppMain() {
   // onEnd handler never holds a stale closure over it.
   // No dep array intentional — keeps sendMessageRef synchronized with the latest sendMessage closure on every render.
   useEffect(() => { sendMessageRef.current = sendMessage; });
+  // v4.1.4 (P3-003): a stable Retry callback. sendMessage is a new function on every render, and
+  // AppMain renders on every streamed token, so passing it straight to MessageBubble defeated
+  // React.memo and re-rendered the whole history per token.
+  const retryMessage = useCallback(t => sendMessageRef.current?.(t), []);
   // Apply theme CSS variables to :root once per theme change instead of spreading into inline style every render.
   useEffect(() => {
     const apply = (isDark) => {
@@ -13002,7 +13036,7 @@ function AppMain() {
           );
         })()}
         {messages.map((m, i) => (
-          <MessageBubble key={m.id} m={m} fontSize={fontSize} ttsSupported={ttsSupported} speak={speak} showTranslation={showTranslation} onRetry={sendMessage} onSaveAudio={saveAudio} audioBusy={audioBusyId === m.id} />
+          <MessageBubble key={m.id} m={m} fontSize={fontSize} ttsSupported={ttsSupported} speak={speak} showTranslation={showTranslation} onRetry={retryMessage} onSaveAudio={saveAudio} audioBusy={audioBusyId === m.id} />
         ))}
         {loading && <div style={{ alignSelf: "flex-start", background: "var(--color-background-secondary)", padding: "10px 14px", borderRadius: "18px 18px 18px 4px", fontSize: streamText ? fontSize : Math.max(12, fontSize - 2), color: streamText ? "var(--color-text-primary)" : "var(--color-text-tertiary)", whiteSpace: "pre-wrap", maxWidth: "85%", lineHeight: 1.5 }}>{streamText ? streamText.replace(/(^|\n)===[\s\S]*$/, "").replace(/\*\*/g, "") : "A escrever…"} {/* Intentional Portuguese — reinforces immersion for the learner */}</div>}
         <div ref={bottomRef} />
