@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.1.2 -->
+  <!-- version: 4.1.3 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.1.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -3677,6 +3677,14 @@ function useFocusTrap(containerRef, active, onEscape) {
 // Session: 10 items, or early-exit via "End session" button.
 // ──────────────────────────────────────────────────────────────────────────────
 
+// v4.1.3: "obrigado/a" style gender slashes (PHRASES only) expand to each full form, so a learner can
+// type either "obrigado" or "obrigada" (or the slash form as written) and be graded correct.
+function peGenderForms(s) {
+  const re = /(\p{L}+)o\/a(?!\p{L})/gu;
+  if (!re.test(s)) return [s];
+  return [s.replace(re, "$1o"), s.replace(re, "$1a"), s];
+}
+
 function normDictation(s) {
   // lowercase, trim, strip all punctuation anywhere in the string
   return s.toLowerCase().trim().replace(/[.,!?;:¿¡'"«»\-–—()[\]{}]+/g, "").replace(/\s+/g, " ").trim();
@@ -4555,7 +4563,10 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
   function submitAnswer() {
     if (!currentItem) return;
     const answer = normDictation(userInput);
-    const correct = normDictation(currentItem.pt);
+    const forms = peGenderForms(currentItem.pt).map(normDictation);
+    const correct = forms.find(f => f === answer)
+      || forms.find(f => stripDiacritics(f) === stripDiacritics(answer))
+      || forms[0];
     let result;
     let diff = null;
 
@@ -5849,7 +5860,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
       for (const transcript of allAlts) {
         const heard = normText(transcript);
         if (!heard) continue;
-        if (validAnswers.some(v => heard === v || v.includes(heard) || heard.includes(v))) {
+        if (validAnswers.some(v => peAnswerMatches(heard, v))) { // v4.1.3 (P2-002): whole words, not any substring
           matched = true; break;
         }
       }
@@ -6079,11 +6090,18 @@ const MinimalPairs = React.memo(function MinimalPairs({
   const pair = MINIMAL_PAIRS[currentPool[pairIndex] ?? 0];
   const poolSize = currentPool.length;
 
-  // Change 7: normalize text for comparison (lowercase, trim, strip punctuation, strip diacritics)
-  function normalizeMicText(s) {
-    return stripDiacritics(
-      s.toLowerCase().trim().replace(/[.,?!;:]/g, "")
-    ).replace(/\s+/g, " ").trim();
+  // Normalize text for comparison: lowercase, trim, strip punctuation; diacritics are kept unless stripAccents.
+  // v4.1.3 (P2-001): accents used to be stripped always, which made avó/avô, pode/pôde, tem/têm and other
+  // accent-only pairs identical, so saying the second word scored as the first.
+  function normalizeMicText(s, stripAccents) {
+    const t = s.normalize("NFC").toLowerCase().trim().replace(/[.,?!;:¿¡"«»“”]/g, "");
+    return (stripAccents ? stripDiacritics(t) : t).replace(/\s+/g, " ").trim();
+  }
+  // Which pair word the transcript contains as a whole word: "a", "b", or null when neither or both.
+  // v4.1.3 (P2-001): whole words, not substrings, so "vim" no longer matches "vi" and "sou" no longer matches "só".
+  function micSide(heard, wordA, wordB) {
+    const hasA = peWordsContain(heard, wordA), hasB = peWordsContain(heard, wordB);
+    return hasA && !hasB ? "a" : hasB && !hasA ? "b" : null;
   }
 
   // v4.1.1: abort, not stop, and clear the ref first, so the old recognizer's late events are
@@ -6133,19 +6151,20 @@ const MinimalPairs = React.memo(function MinimalPairs({
       if (stale()) return;
       setMicActive(false); micRef.current = null;
       if (!allAlts.length) { setMicNotice(drillMicNotice("no-speech")); return; }
-      // Check all alternatives against both pair words
-      const targetA = normalizeMicText(pair.a.word);
-      const targetB = normalizeMicText(pair.b.word);
+      // Check all alternatives against both pair words: first with accents (exact), then, only for pairs that
+      // still differ without accents, accent-insensitively (a recognizer that drops an accent on "mão").
       let guessedSide = null;
-      for (const transcript of allAlts) {
-        const heard = normalizeMicText(transcript);
-        if (!heard) continue;
-        if (heard === targetA || targetA.includes(heard) || heard.includes(targetA)) {
-          guessedSide = "a"; break;
+      for (const strip of [false, true]) {
+        const targetA = normalizeMicText(pair.a.word, strip);
+        const targetB = normalizeMicText(pair.b.word, strip);
+        if (targetA === targetB) continue;
+        for (const transcript of allAlts) {
+          const heard = normalizeMicText(transcript, strip);
+          if (!heard) continue;
+          guessedSide = micSide(heard, targetA, targetB);
+          if (guessedSide) break;
         }
-        if (heard === targetB || targetB.includes(heard) || heard.includes(targetB)) {
-          guessedSide = "b"; break;
-        }
+        if (guessedSide) break;
       }
       if (guessedSide !== null) {
         const correct = guessedSide === quizTarget;
@@ -6995,7 +7014,7 @@ const ChipCarvingTab = React.memo(function ChipCarvingTab({ fontSize, speakListP
   // ── Section pill change ───────────────────────────────────────────────────
   function handleSectionChange(id) {
     setActiveSection(id);
-    setOpenSection(null);
+    setOpenSection(new Set());
     if (quizMode) {
       initQuiz(id);
     }
@@ -7597,6 +7616,28 @@ function filterCardinalsByRange(pool, range) {
   });
 }
 
+// v4.1.3: Numbers mic matching helpers (see matchesTarget in NumbersTab).
+const NUM_MIC_WORDS_PT = /^(zero|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezasseis|dezassete|dezoito|dezanove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|(duz|trez|quatroc|quinh|seisc|setec|oitoc|novec)ent[oa]s|mil|milhao|milhoes|biliao|bilioes|(primeir|segund|terceir|quart|quint|sext|setim|oitav|non|decim)[oa]s?)$/;
+const NUM_MIC_WORDS_EN = /^(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|trillion|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)$/;
+function numMicKey(s) {
+  return normaliseAnswer(s).replace(/\([^)]*\)/g, " ")
+    .replace(/(\d)[.,\s](?=\d{3}(?!\d))/g, "$1")       // "1,000" / "1.000" / "1 000" -> "1000"
+    .replace(/[^0-9a-z\s-]/g, " ").replace(/\s+/g, " ").trim();
+}
+function numMicMatch(heard, target, numWord) {
+  const h = numMicKey(heard), t = numMicKey(target);
+  if (!h || !t) return false;
+  if (h === t) return true;
+  const hw = h.split(" "), tw = t.split(" ");
+  for (let i = 0; i + tw.length <= hw.length; i++) {
+    if (tw.every((w, j) => hw[i + j] === w)) {
+      const rest = [...hw.slice(0, i), ...hw.slice(i + tw.length)];
+      return !rest.some(w => /\d/.test(w) || numWord.test(w));
+    }
+  }
+  return false;
+}
+
 const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopSpeaking, speechSupported, listFilter, showGenderColors }) {
   const { useState: S, useRef: R, useEffect: E, useMemo: M } = React;
 
@@ -7797,23 +7838,13 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
       targets.add(item.en.replace(/[^0-9a-zA-Z\s]/g, "").trim().toLowerCase());
     }
 
+    // v4.1.3: whole-word matching. The old substring test passed "vinte e um" for "um",
+    // "dois mil" for "dois" and "21" for "1". The target may sit inside filler ("é o vinte"),
+    // but not beside another digit or number word.
     function matchesTarget(c) {
-      if (direction === "pt-en") {
-        const tgt = normaliseAnswer(item.en);
-        return c === tgt || c.includes(tgt) || tgt.includes(c);
-      } else {
-        // Strip punctuation from candidate too for numeric comparisons
-        const cStripped = c.replace(/[^0-9a-zA-Z\s]/g, "").trim();
-        for (const t of targets) {
-          if (!t) continue;
-          const tStripped = t.replace(/[^0-9a-zA-Z\s]/g, "").trim();
-          if (c === t) return true;
-          if (cStripped === tStripped) return true;
-          if (c.includes(t)) return true;
-          if (t.includes(c)) return true;
-        }
-        return false;
-      }
+      const numWord = direction === "pt-en" ? NUM_MIC_WORDS_EN : NUM_MIC_WORDS_PT;
+      const list = direction === "pt-en" ? [normaliseAnswer(item.en)] : [...targets];
+      return list.some(t => t && numMicMatch(c, t, numWord));
     }
 
     const correct = candidates.some(matchesTarget);
@@ -8180,11 +8211,33 @@ function normCognateAnswer(raw) {
     const femSuffix = mfMatch[2];
     return [normCognate(base), normCognate(base.slice(0, -1) + femSuffix)].filter(Boolean);
   }
-  // Slash-separated alternatives: "engano / fraude", "pai / mãe", etc.
-  if (raw.includes(" / ")) {
-    return raw.split(/\s*\/\s*/).map(normCognate).filter(Boolean);
+  // Slash-separated alternatives: "engano / fraude", "pai / mãe", and unspaced "voyage/trip".
+  // v4.1.3 (P2-002): unspaced slashes are split too, and an English "to " is optional ("to pull" accepts "pull"),
+  // because answers are no longer accepted on any substring (see peAnswerMatches).
+  // Article shorthand "o/a artista": the noun is the answer (normCognate drops any article typed with it).
+  const artMatch = raw.match(/^\s*(?:o\/a|a\/o|os\/as)\s+(.+)$/i);
+  if (artMatch) return [normCognate(artMatch[1])].filter(Boolean);
+  const out = [];
+  for (const part of raw.split(/\s*\/\s*/)) {
+    const n = normCognate(part);
+    if (!n) continue;
+    out.push(n);
+    if (/^to\s+\S/.test(n)) out.push(n.replace(/^to\s+/, ""));
   }
-  return [normCognate(raw)].filter(Boolean);
+  return out;
+}
+
+// v4.1.3 (P2-002): whole-word answer check for the drills, on already-normalised text. Correct when the answer
+// is what was typed or said, or appears as whole words inside it ("eu acho que é pequeno"). A part of a longer
+// answer counts only if it is whole words and most of it ("soap opera" for "tv soap opera"), so a single letter or
+// a fragment such as "inform" no longer scores. Answers used to be accepted when they merely contained the input.
+function peWordsContain(hay, needle) { return (" " + hay + " ").includes(" " + needle + " "); }
+function peAnswerMatches(heard, ans) {
+  heard = (heard || "").replace(/\s+/g, " ").trim();
+  ans = (ans || "").replace(/\s+/g, " ").trim();
+  if (!heard || !ans) return false;
+  if (heard === ans || peWordsContain(heard, ans)) return true;
+  return peWordsContain(ans, heard) && heard.length >= 0.6 * ans.length;
 }
 
 // Resolve what to show and what to accept for a given item + direction.
@@ -8418,7 +8471,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
     if (!currentItem || !card || result !== null) return;
     const heard = normCognate(raw);
     if (!heard) return;
-    const isCorrect = card.acceptedAnswers.some(a => heard === a || a.includes(heard) || heard.includes(a));
+    const isCorrect = card.acceptedAnswers.some(a => peAnswerMatches(heard, a)); // v4.1.3 (P2-002): whole words, not any substring
     setResult(isCorrect ? "correct" : "wrong");
     setScore(s => ({ correct: s.correct + (isCorrect ? 1 : 0), total: s.total + 1 }));
     // Speak the PT answer when correct and answer is PT; speak PT prompt when answer is EN
@@ -8474,7 +8527,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
       let bestTranscript = allAlts[0];
       for (const t of allAlts) {
         const heard = normCognate(t);
-        if (heard && card.acceptedAnswers.some(a => heard === a || a.includes(heard) || heard.includes(a))) {
+        if (heard && card.acceptedAnswers.some(a => peAnswerMatches(heard, a))) { // v4.1.3 (P2-002)
           matched = true; bestTranscript = t; break;
         }
       }
@@ -13434,8 +13487,9 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
     justSubmittedRef.current = true;
 
     const normTyped = normCloze(typed);
-    const normAnswer = normCloze(currentItem.answer);
-    const accentless = stripDiacritics(normTyped) === stripDiacritics(normAnswer);
+    const normAnswers = peGenderForms(currentItem.answer).map(normCloze); // v4.1.3: "obrigado/a" accepts either form
+    const exact = normAnswers.includes(normTyped);
+    const accentless = normAnswers.some(a => stripDiacritics(normTyped) === stripDiacritics(a));
 
     let scored;
     if (useAI && apiKey) {
@@ -13453,13 +13507,13 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
         if (e?.name === "AbortError") return; // tab closed mid-request: leave state alone
         // AI failed — fall back to deterministic
         setAiError("AI grading failed; using exact match.");
-        scored = normTyped === normAnswer ? "correct" : (accentless ? "accent" : "wrong");
+        scored = exact ? "correct" : (accentless ? "accent" : "wrong");
         setAiNote("");
       }
       setAiLoading(false);
     } else {
       // Deterministic path: exact match, then accent-insensitive
-      scored = normTyped === normAnswer ? "correct" : (accentless ? "accent" : "wrong");
+      scored = exact ? "correct" : (accentless ? "accent" : "wrong");
       setAiNote("");
     }
 
