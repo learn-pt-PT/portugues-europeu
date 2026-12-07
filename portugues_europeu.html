@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.1.1 -->
+  <!-- version: 4.1.2 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.1.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -5745,6 +5745,21 @@ const OppositesTab = React.memo(function OppositesTab({ fontSize, speakListPT, o
 });
 
 // ── OppositesQuiz ────────────────────────────────────────────────────────────
+// v4.1.2: why a drill mic (Opposites, Min. Pairs, Numbers, Cognates) ended without scoring.
+// Same wording as the chat mic's micNotice in createRecognition. Not shown when the user
+// presses Stop: stopMic() clears the ref first, so that recognizer's events are ignored.
+function drillMicNotice(err) {
+  if (err === "start-failed") return "The mic could not start. Wait a second and tap 🎤 again.";
+  return {
+    "no-speech": "The mic heard nothing. Tap 🎤 to try again.",
+    "aborted": "The mic heard nothing. Tap 🎤 to try again.",
+    "not-allowed": "The microphone or speech recognition is blocked for this page. Allow microphone access for this site in your browser settings.",
+    "service-not-allowed": "Speech recognition is not available. Allow microphone access for this site, and check that dictation is turned on for the device.",
+    "audio-capture": "No microphone was found.",
+    "network": "Speech recognition needs an internet connection.",
+  }[err] || `The mic stopped (${err || "unknown error"}). Tap 🎤 to try again.`;
+}
+
 const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT, speechSupported, onBack }) {
   // Build a shuffled deck: each pair yields two quiz items (ask A→B and ask B→A)
   const makeDeck = () => {
@@ -5763,6 +5778,8 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
   const [choices, setChoices]         = React.useState([]);      // 4 PT strings
   const [heardText, setHeardText]     = React.useState("");
   const [micActive, setMicActive]     = React.useState(false);
+  const [micNotice, setMicNotice] = React.useState("");  // v4.1.2: why the mic ended without scoring
+  React.useEffect(() => { if (!micNotice) return; const id = setTimeout(() => setMicNotice(""), 8000); return () => clearTimeout(id); }, [micNotice]);
   const [showSentence, setShowSentence] = React.useState(false);
   const micRef                        = React.useRef(null);
 
@@ -5780,7 +5797,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
     const all = shuffleArray([item.answer.pt, ...distractors]);
     setChoices(all);
     setResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
     setShowSentence(false);
   }, [deckIdx, deck]);
 
@@ -5791,7 +5808,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
     const r = micRef.current;
     micRef.current = null;
     try { r?.abort(); } catch (_) {}
-    setMicActive(false);
+    setMicActive(false); setMicNotice("");
   }
 
   function normText(s) {
@@ -5819,11 +5836,11 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
         }
       }
     };
-    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
+    r.onerror = (ev) => { if (stale()) return; setMicActive(false); micRef.current = null; setMicNotice(drillMicNotice(ev && ev.error)); };
     r.onend = () => {
       if (stale()) return;
       setMicActive(false); micRef.current = null;
-      if (!allAlts.length) return;
+      if (!allAlts.length) { setMicNotice(drillMicNotice("no-speech")); return; }
       // Find all valid answers (multiple pairs may share a prompt word)
       const validAnswers = OPPOSITES
         .filter(p => p.a.pt === item.prompt.pt || p.b.pt === item.prompt.pt)
@@ -5841,9 +5858,9 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
       setScore(s => ({ correct: s.correct + (correct ? 1 : 0), total: s.total + 1 }));
     };
     micRef.current = r;
-    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); setMicNotice(drillMicNotice("start-failed")); return; }
     setMicActive(true);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
   }
 
   function guess(choice) {
@@ -5868,7 +5885,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
     setDeckIdx(0);
     setScore({ correct: 0, total: 0 });
     setResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
     setShowSentence(false);
   }
 
@@ -5949,6 +5966,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
             </button>
             {heardText && <span style={{ fontSize: Math.max(11, fontSize - 1), color: "var(--color-text-tertiary)", fontStyle: "italic" }}>Heard: {heardText}</span>}
           </div>
+          {micNotice && <p role="status" style={{ fontSize: Math.max(11, fontSize - 1), color: "var(--color-text-secondary)", margin: 0 }}>{micNotice}</p>}
         </div>
       )}
 
@@ -6033,6 +6051,8 @@ const MinimalPairs = React.memo(function MinimalPairs({
 
   // Changes 6 & 7: mic state for MinimalPairs quiz
   const [micActive, setMicActive]     = useState(false);
+  const [micNotice, setMicNotice] = useState("");  // v4.1.2: why the mic ended without scoring
+  useEffect(() => { if (!micNotice) return; const id = setTimeout(() => setMicNotice(""), 8000); return () => clearTimeout(id); }, [micNotice]);
   const [heardText, setHeardText]     = useState("");  // raw recognized text (change 6)
   const micRef                        = React.useRef(null);
 
@@ -6073,7 +6093,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
     const r = micRef.current;
     micRef.current = null;
     try { r?.abort(); } catch (_) {}
-    setMicActive(false);
+    setMicActive(false); setMicNotice("");
   }
 
   // Intentionally simpler than main chat SR (see createRecognition, v3.0.1–3.0.5 fix history).
@@ -6108,11 +6128,11 @@ const MinimalPairs = React.memo(function MinimalPairs({
         }
       }
     };
-    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
+    r.onerror = (ev) => { if (stale()) return; setMicActive(false); micRef.current = null; setMicNotice(drillMicNotice(ev && ev.error)); };
     r.onend = () => {
       if (stale()) return;
       setMicActive(false); micRef.current = null;
-      if (!allAlts.length) return;
+      if (!allAlts.length) { setMicNotice(drillMicNotice("no-speech")); return; }
       // Check all alternatives against both pair words
       const targetA = normalizeMicText(pair.a.word);
       const targetB = normalizeMicText(pair.b.word);
@@ -6137,9 +6157,9 @@ const MinimalPairs = React.memo(function MinimalPairs({
       }
     };
     micRef.current = r;
-    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); setMicNotice(drillMicNotice("start-failed")); return; }
     setMicActive(true);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
   }
 
   const shuffle = () => {
@@ -6153,13 +6173,13 @@ const MinimalPairs = React.memo(function MinimalPairs({
     setPairIndex(0);
     setQuizTarget(null);
     setQuizResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
   };
   const startQuiz = () => {
     shuffle();
     setQuizTarget(Math.random() < 0.5 ? "a" : "b");
     setQuizResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
   };
   const playQuizWord = () => {
     if (quizTarget) speakListPT(pair[quizTarget].word);
@@ -6174,7 +6194,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
     const nextIdx = (pairIndex + 1) % poolSize;
     setPairIndex(nextIdx);
     setQuizResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
     if (pairsQuizMode) setQuizTarget(Math.random() < 0.5 ? "a" : "b");
   };
   const prev = () => {
@@ -6182,7 +6202,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
     const prevIdx = (pairIndex - 1 + poolSize) % poolSize;
     setPairIndex(prevIdx);
     setQuizResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
     if (pairsQuizMode) setQuizTarget(Math.random() < 0.5 ? "a" : "b");
   };
   const resetScore = () => setPairsScore({ correct: 0, total: 0 });
@@ -6191,7 +6211,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
     setPairsQuizMode(m => !m);
     setQuizTarget(null);
     setQuizResult(null);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
   };
   const cardBtn = (label, onClick, style = {}) => (
     <button onClick={onClick} style={{ fontSize: fontSize, padding: "5px 14px", borderRadius: 6, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-primary)", color: "var(--color-text-primary)", cursor: "pointer", fontFamily: "var(--font-sans)", ...style }}>{label}</button>
@@ -6284,6 +6304,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
                             Heard: {heardText}
                           </p>
                         )}
+                        {micNotice && <p role="status" style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-secondary)", margin: 0, textAlign: "center" }}>{micNotice}</p>}
                       </div>
                     )}
                   </div>
@@ -7617,6 +7638,8 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
   const [wrongAnswer, setWrongAnswer] = S("");
   const [score, setScore]             = S({ correct: 0, total: 0 });
   const [micActive, setMicActive]     = S(false);
+  const [micNotice, setMicNotice] = S("");  // v4.1.2: why the mic ended without scoring
+  E(() => { if (!micNotice) return; const id = setTimeout(() => setMicNotice(""), 8000); return () => clearTimeout(id); }, [micNotice]);
   const [transcript, setTranscript]   = S("");
   const micRef                        = R(null);
 
@@ -7675,7 +7698,7 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
     if (!quizMode) return;
     setResult(null);
     setWrongAnswer("");
-    setTranscript("");
+    setTranscript(""); setMicNotice("");
   }, [qIdx, order, direction, inputMethod, quizMode]);
 
   // Stop mic on mode/direction change.
@@ -7692,7 +7715,7 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
     setOrder(makeOrderDeduped(activePool.length, activePool));
     setQIdx(0);
     setResult(null);
-    setTranscript("");
+    setTranscript(""); setMicNotice("");
   }, [category, cardinalRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
@@ -7703,7 +7726,7 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
     const r = micRef.current;
     micRef.current = null;
     try { r?.abort(); } catch (_) {}
-    setMicActive(false);
+    setMicActive(false); setMicNotice("");
   }
 
   // Intentionally simpler than main chat SR (see createRecognition, v3.0.1–3.0.5 fix history).
@@ -7743,16 +7766,16 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
       }
       setTranscript((displayText + (interim ? " " + interim : "")).trim());
     };
-    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
+    r.onerror = (ev) => { if (stale()) return; setMicActive(false); micRef.current = null; setMicNotice(drillMicNotice(ev && ev.error)); };
     r.onend   = () => {
       if (stale()) return;
       setMicActive(false); micRef.current = null;
-      if (alts.length > 0) evaluateMic(alts, displayText.trim());
+      if (alts.length > 0) evaluateMic(alts, displayText.trim()); else setMicNotice(drillMicNotice("no-speech"));
     };
     micRef.current = r;
-    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); setMicNotice(drillMicNotice("start-failed")); return; }
     setMicActive(true);
-    setTranscript("");
+    setTranscript(""); setMicNotice("");
   }
 
   function evaluateMic(alts, displayRaw) {
@@ -8078,6 +8101,7 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
                   {micActive ? "⏹ Stop" : `🎤 Speak ${direction === "pt-en" ? "English" : "Portuguese"}`}
                 </button>
                 {transcript && <p style={{ fontSize, color: "var(--color-text-secondary)", margin: 0, fontStyle: "italic" }}>"{transcript}"</p>}
+                {micNotice && result === null && <p role="status" style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-secondary)", margin: 0, textAlign: "center" }}>{micNotice}</p>}
                 <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: 0 }}>Listening in {micLang}</p>
               </div>
             )}
@@ -8329,6 +8353,8 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
   // Per-item state
   const [inputText, setInputText] = React.useState("");
   const [micActive, setMicActive] = React.useState(false);
+  const [micNotice, setMicNotice] = React.useState("");  // v4.1.2: why the mic ended without scoring
+  React.useEffect(() => { if (!micNotice) return; const id = setTimeout(() => setMicNotice(""), 8000); return () => clearTimeout(id); }, [micNotice]);
   const [heardText, setHeardText] = React.useState("");
   const [result, setResult] = React.useState(null); // null | "correct" | "wrong"
   const [revealed, setRevealed] = React.useState(false);
@@ -8368,7 +8394,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
 
   function resetItem() {
     setInputText("");
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
     setResult(null);
     setRevealed(false);
     stopMic();
@@ -8381,7 +8407,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
     const r = micRef.current;
     micRef.current = null;
     try { r?.abort(); } catch (_) {}
-    setMicActive(false);
+    setMicActive(false); setMicNotice("");
   }
 
   const currentItem = session ? allItems[session[sessionIdx]] : null;
@@ -8439,11 +8465,11 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
         }
       }
     };
-    r.onerror = () => { if (stale()) return; setMicActive(false); micRef.current = null; };
+    r.onerror = (ev) => { if (stale()) return; setMicActive(false); micRef.current = null; setMicNotice(drillMicNotice(ev && ev.error)); };
     r.onend = () => {
       if (stale()) return;
       setMicActive(false); micRef.current = null;
-      if (!allAlts.length) return;
+      if (!allAlts.length) { setMicNotice(drillMicNotice("no-speech")); return; }
       let matched = false;
       let bestTranscript = allAlts[0];
       for (const t of allAlts) {
@@ -8465,9 +8491,9 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
       }
     };
     micRef.current = r;
-    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); return; }
+    try { r.start(); } catch (_) { micRef.current = null; setMicActive(false); setMicNotice(drillMicNotice("start-failed")); return; }
     setMicActive(true);
-    setHeardText("");
+    setHeardText(""); setMicNotice("");
   }
 
   function handleNext() {
@@ -8647,6 +8673,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
             Hearing: {heardText}
           </p>
         )}
+        {micNotice && result === null && <p role="status" style={{ fontSize: Math.max(12, fontSize - 1), color: "var(--color-text-secondary)", margin: 0, marginTop: -8 }}>{micNotice}</p>}
 
         {/* Result feedback */}
         {result !== null && (
