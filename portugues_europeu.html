@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.2.3 -->
+  <!-- version: 4.2.4 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.2.3", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.2.4", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -6574,7 +6574,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
                 <button onClick={playQuizWord} style={{ fontSize: Math.max(14, fontSize + 1), padding: "10px 32px", borderRadius: 6, border: "1px solid var(--color-border-info)", background: "var(--color-background-info)", color: "var(--color-accent-blue)", cursor: "pointer" }}>▶ Play again</button>
                 {quizResult === null ? (
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, width: "100%" }}>
-                    <div style={{ display: "flex", gap: 16, marginTop: 8 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 16, marginTop: 8, maxWidth: "100%" }}>{/* v4.2.4: long pairs stack instead of running off a phone screen */}
                       {["a", "b"].map(side => (
                         <button key={side} onClick={() => guess(side)} style={{ fontSize: Math.max(18, fontSize + 6), fontFamily: "var(--font-mono)", fontWeight: 700, padding: "14px 28px", borderRadius: 10, border: "2px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-text-primary)", cursor: "pointer", minWidth: 110 }}>
                           {pair[side].word}
