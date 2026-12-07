@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.17 -->
+  <!-- version: 3.5.18 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +100,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.17", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.18", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -9114,18 +9114,9 @@ const peTtsCache = new Map();
 // v3.5.14: list text as it should be spoken. The screen keeps the written form; the voice gets words.
 // "vegetariano/a" -> "vegetariano, vegetariana"; "o/a artista" -> "o artista, a artista";
 // "gajo / gaja" -> "gajo, gaja" (a pause, not run together); "de + o = do" -> "de o, do".
-// v3.5.15: the Azure voice drops the initial [s] of many short items spoken alone (si, ser, sempre, subo,
-// seu · céu...; measured as no fricative before the first vowel). A trailing comma restores it, so an
-// s-sound item without final punctuation gets one. Exceptions, measured: "se" keeps the s only as "se?",
-// "sonho" loses it with the comma but not with ";", and "s'calhar" never keeps it, so it is spoken as
-// "se calhar" (the same words; the e is reduced in speech either way).
-const PE_TTS_WORD_FIX = { "se": "se?", "sonho": "sonho;" };
+// Used for every voice. The Azure-only spellings are in peAzureTtsText below.
 function peTtsText(text) {
   let t = String(text);
-  const fix = PE_TTS_WORD_FIX[t.trim().toLowerCase()];
-  if (fix) return fix;
-  t = t.replace(/(^|[^\p{L}])([Ss])'calhar/gu, "$1$2e calhar");
-  if (/^[\s"'«“(¿¡—-]*(s|ç|c[eiéíêè])/i.test(t) && !/[.!?…,;:]\s*$/.test(t)) t = t.replace(/\s*$/, ",");
   const formula = /\s=\s/.test(t);   // contraction formulas: separate each "a + b = c" with a full stop
   t = t.replace(/\bo\/a\s+(\S+)/g, "o $1, a $1");
   t = t.replace(/(\p{L}+?)([oa])\/([ao])(?!\p{L})/gu, (m, base, e1, e2) => `${base}${e1}, ${base}${e2}`);
@@ -9133,6 +9124,23 @@ function peTtsText(text) {
   t = t.replace(/\s+\+\s+/g, " ").replace(/\s+=\s+/g, ", ");
   t = t.replace(/([.!?…])\s*\/\s*/g, "$1 ");
   t = t.replace(/\s+\/\s+/g, formula ? ". " : ", ");
+  return t;
+}
+
+// v3.5.15: the Azure voice drops the initial [s] of many short items spoken alone (si, ser, sempre, subo,
+// seu · céu...; measured as no fricative before the first vowel). A trailing comma restores it, so an
+// s-sound item without final punctuation gets one. Exceptions, measured: "se" keeps the s only as "se?",
+// "sonho" loses it with the comma but not with ";", and "s'calhar" never keeps it, so it is spoken as
+// "se calhar" (the same words; the e is reduced in speech either way).
+// v3.5.18 (P4-001): applied only to text sent to Azure, after peTtsText. Device voices do not drop the s,
+// and gave "se?" a questioning rise and the commas a pause.
+const PE_TTS_WORD_FIX = { "se": "se?", "sonho": "sonho;" };
+function peAzureTtsText(text) {
+  let t = String(text);
+  const fix = PE_TTS_WORD_FIX[t.trim().toLowerCase()];
+  if (fix) return fix;
+  t = t.replace(/(^|[^\p{L}])([Ss])'calhar/gu, "$1$2e calhar");
+  if (/^[\s"'«“(¿¡—-]*(s|ç|c[eiéíêè])/i.test(t) && !/[.!?…,;:]\s*$/.test(t)) t = t.replace(/\s*$/, ",");
   return t;
 }
 
@@ -10432,7 +10440,7 @@ function AppMain() {
     if (lang === "pt-PT") text = peTtsText(text); // v3.5.14: slashes, M/F endings and formulas as words
     const isAzureVoice = selectedVoiceRef.current === null || selectedVoiceRef.current?.name?.startsWith("__azure");
     if (azureKey && azureRegion && (lang === "pt-PT" || lang.startsWith("en")) && isAzureVoice) {
-      const ok = await speakViaAzure(text, lang);
+      const ok = await speakViaAzure(lang === "pt-PT" ? peAzureTtsText(text) : text, lang); // v3.5.18: Azure-only spellings
       if (ok) return;
     }
     if (!window.speechSynthesis) return;
