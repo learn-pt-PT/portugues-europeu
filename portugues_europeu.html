@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.1.5 -->
+  <!-- version: 4.1.6 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.1.5", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.6", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -2312,10 +2312,10 @@ const ONOMA_CATEGORIES = [
 ];
 
 const ONOMA_TIER_COLORS = {
-  1: { bg: "#f0fdf4", color: "#15803d", border: "#bbf7d0", label: "T1" },
-  2: { bg: "#eff6ff", color: "#1d4ed8", border: "#bfdbfe", label: "T2" },
-  3: { bg: "#fefce8", color: "#a16207", border: "#fde68a", label: "T3" },
-  4: { bg: "#faf5ff", color: "#7e22ce", border: "#e9d5ff", label: "T4" },
+  1: { bg: "var(--color-tone-green-bg)", color: "var(--color-tone-green-text)", border: "var(--color-tone-green-border)", label: "T1" },
+  2: { bg: "var(--color-tone-blue-bg)", color: "var(--color-tone-blue-text)", border: "var(--color-tone-blue-border)", label: "T2" },
+  3: { bg: "var(--color-tone-yellow-bg)", color: "var(--color-tone-yellow-text)", border: "var(--color-tone-yellow-border)", label: "T3" },
+  4: { bg: "var(--color-tone-purple-bg)", color: "var(--color-tone-purple-text)", border: "var(--color-tone-purple-border)", label: "T4" },
 };
 
 const OnomatopoeiaTab = React.memo(function OnomatopoeiaTab({ fontSize, speakListPT, listFilter }) {
@@ -2411,7 +2411,7 @@ const OnomatopoeiaTab = React.memo(function OnomatopoeiaTab({ fontSize, speakLis
                 <table style={tbl}><tbody>
                   {cat.items.map((item, ii) => {
                     const tc = ONOMA_TIER_COLORS[item.tier];
-                    const rowKey = `${cat.id}-${ii}`;
+                    const rowKey = item; // v4.1.6: the entry itself, so toggles stay put while searching
                     const showEN = rowShowsEN(rowKey);
                     return (
                       <tr key={ii} style={{ borderBottom: "1px solid var(--color-border-tertiary)", verticalAlign: "top" }}>
@@ -6868,10 +6868,10 @@ const PhrasesTab = React.memo(function PhrasesTab({ fontSize, speakListPT, listF
 });
 
 const IDIOM_REGISTER_COLORS = {
-  neutral:    { bg: "#f3f4f6", color: "#6b7280", border: "#d1d5db" },
+  neutral:    { bg: "var(--color-tone-gray-bg)", color: "var(--color-tone-gray-text)", border: "var(--color-tone-gray-border)" },
   informal:   { bg: "var(--color-background-info)", color: "var(--color-text-info)", border: "var(--color-border-info)" },
-  colloquial: { bg: "#fffbeb", color: "#b45309", border: "#fde68a" },
-  rude:       { bg: "#fef2f2", color: "#dc2626", border: "#fecaca" },
+  colloquial: { bg: "var(--color-tone-amber-bg)", color: "var(--color-tone-amber-text)", border: "var(--color-tone-amber-border)" },
+  rude:       { bg: "var(--color-tone-red-bg)", color: "var(--color-tone-red-text)", border: "var(--color-tone-red-border)" },
 };
 
 const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFilter, rpSeenIdioms }) {
@@ -8677,7 +8677,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
         {/* Item type badge */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {currentItem.isFalseFriend
-            ? <span style={{ fontSize: Math.max(10, fontSize - 4), fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "#fff7ed", color: "#c2410c", border: "1px solid #fed7aa" }}>⚠ False Friend</span>
+            ? <span style={{ fontSize: Math.max(10, fontSize - 4), fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "var(--color-tone-orange-bg)", color: "var(--color-tone-orange-text)", border: "1px solid var(--color-tone-orange-border)" }}>⚠ False Friend</span>
             : <span style={{ fontSize: Math.max(10, fontSize - 4), fontWeight: 600, padding: "2px 8px", borderRadius: 4, background: "var(--color-background-secondary)", color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-tertiary)" }}>
                 {currentItem.section || "Cognate"}
               </span>
@@ -8693,13 +8693,13 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
             {card.showSpeakPrompt && (
               <button onClick={() => speakListPT && speakListPT(card.promptText.replace(/\/[ao]$/, ""))}
                 aria-label={"Ouvir: " + card.promptText}
-                style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: fontSize + 2, color: currentItem.isFalseFriend ? "#c2410c" : "var(--color-accent-blue)", flexShrink: 0 }}>🔊</button>
+                style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: fontSize + 2, color: currentItem.isFalseFriend ? "var(--color-tone-orange-text)" : "var(--color-accent-blue)", flexShrink: 0 }}>🔊</button>
             )}
             <span style={{
               fontSize: fontSize + 8,
               fontFamily: card.promptLang === "pt-PT" ? "var(--font-mono)" : "var(--font-sans)",
               fontWeight: 700,
-              color: currentItem.isFalseFriend ? "#c2410c" : "var(--color-text-primary)",
+              color: currentItem.isFalseFriend ? "var(--color-tone-orange-text)" : "var(--color-text-primary)",
             }}>{card.promptText}</span>
           </div>
         </div>
@@ -8765,7 +8765,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
               </p>
             )}
             {currentItem.isFalseFriend && currentItem.note && (
-              <p style={{ fontSize: Math.max(10, fontSize - 3), color: "#92400e", margin: "4px 0 0", fontStyle: "italic", lineHeight: 1.4 }}>{currentItem.note}</p>
+              <p style={{ fontSize: Math.max(10, fontSize - 3), color: "var(--color-text-warning)", margin: "4px 0 0", fontStyle: "italic", lineHeight: 1.4 }}>{currentItem.note}</p>
             )}
           </div>
         )}
@@ -8862,25 +8862,25 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
       {needle && <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", margin: "0 0 8px", fontStyle: "italic" }}>{totalMatches} match{totalMatches !== 1 ? "es" : ""}</p>}
       {filteredSections.length === 0 && needle && <p style={{ fontSize, color: "var(--color-text-tertiary)", fontStyle: "italic" }}>No matches.</p>}
       {!needle && (
-          <div style={{ marginBottom: 8, border: "1px solid #fed7aa", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button onClick={() => setFfOpen(o => !o)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px", background: "#fff7ed", border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)", color: "#c2410c", fontWeight: 700, textAlign: "left" }}>
+          <div style={{ marginBottom: 8, border: "1px solid var(--color-tone-orange-border)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
+            <button onClick={() => setFfOpen(o => !o)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px", background: "var(--color-tone-orange-bg)", border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)", color: "var(--color-tone-orange-text)", fontWeight: 700, textAlign: "left" }}>
               <span>⚠ False Friends — looks like English, means something else</span>
-              <span style={{ fontSize: Math.max(11, fontSize - 4), color: "#c2410c", marginLeft: 8 }}>{ffOpen ? "▲" : "▼"}</span>
+              <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-tone-orange-text)", marginLeft: 8 }}>{ffOpen ? "▲" : "▼"}</span>
             </button>
             {ffOpen && (
-              <div style={{ borderTop: "1px solid #fed7aa", padding: "6px 0 8px" }}>
-                <p style={{ fontSize: Math.max(10, fontSize - 2), color: "#92400e", margin: "0 6px 8px", fontStyle: "italic", lineHeight: 1.5 }}>
+              <div style={{ borderTop: "1px solid var(--color-tone-orange-border)", padding: "6px 0 8px" }}>
+                <p style={{ fontSize: Math.max(10, fontSize - 2), color: "var(--color-text-warning)", margin: "0 6px 8px", fontStyle: "italic", lineHeight: 1.5 }}>
                   These EP words look like English cognates but carry a different meaning. The correct EP equivalent is shown in the right column.
                 </p>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize }}><tbody>
                   {FALSE_FRIENDS.map((ff, ffi) => (
-                    <tr key={ffi} style={{ borderBottom: "1px solid #fed7aa" }}>
+                    <tr key={ffi} style={{ borderBottom: "1px solid var(--color-tone-orange-border)" }}>
                       <td style={{ width: 32, paddingRight: 6, verticalAlign: "middle", paddingLeft: 8 }}>
                         <button onClick={() => speakListPT(ff.pt)} aria-label={`Hear: ${ff.pt}`}
-                          style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid #fed7aa", background: "#fff7ed", color: "#c2410c", cursor: "pointer", lineHeight: 1 }}>▶</button>
+                          style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-tone-orange-border)", background: "var(--color-tone-orange-bg)", color: "var(--color-tone-orange-text)", cursor: "pointer", lineHeight: 1 }}>▶</button>
                       </td>
-                      <td style={{ fontFamily: "var(--font-mono)", color: "#c2410c", fontWeight: 700, padding: "5px 8px 5px 0", verticalAlign: "top", width: "20%" }}>
-                        {ff.pt}<span style={{ display: "inline-block", fontSize: Math.max(10, fontSize - 6), fontWeight: 700, padding: "1px 6px", borderRadius: 3, background: "#fff7ed", color: "#c2410c", border: "1px solid #fed7aa", verticalAlign: "middle", marginLeft: 5, fontFamily: "var(--font-sans)" }}>⚠ False friend</span>
+                      <td style={{ fontFamily: "var(--font-mono)", color: "var(--color-tone-orange-text)", fontWeight: 700, padding: "5px 8px 5px 0", verticalAlign: "top", width: "20%" }}>
+                        {ff.pt}<span style={{ display: "inline-block", fontSize: Math.max(10, fontSize - 6), fontWeight: 700, padding: "1px 6px", borderRadius: 3, background: "var(--color-tone-orange-bg)", color: "var(--color-tone-orange-text)", border: "1px solid var(--color-tone-orange-border)", verticalAlign: "middle", marginLeft: 5, fontFamily: "var(--font-sans)" }}>⚠ False friend</span>
                       </td>
                       <td style={{ color: "var(--color-text-secondary)", padding: "5px 8px 5px 0", verticalAlign: "top", width: "20%" }}>
                         <span style={{ fontSize: Math.max(10, fontSize - 1), fontStyle: "italic" }}>≠ {ff.en_false}</span>
@@ -9035,16 +9035,16 @@ const SlangTab = React.memo(function SlangTab({ fontSize, speakListPT, listFilte
             <div key={si} style={{ marginBottom: 18 }}>
               <table style={tbl}><tbody>
                 {sec.items.map((item, ii) => (
-                  <tr key={ii} style={{ borderBottom: "1px solid #f3e8d0", verticalAlign: "top" }}>
+                  <tr key={ii} style={{ borderBottom: "1px solid var(--color-border-sienna-faint)", verticalAlign: "top" }}>
                     <td style={{ width: 32, paddingRight: 4, paddingTop: 8, paddingBottom: 8, verticalAlign: "top" }}>
                       <button onClick={() => speakListPT(item.pt)}
                         aria-label={`Hear: ${item.pt}`}
-                        style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid #d6c98a", background: "var(--color-background-sienna)", color: "var(--color-text-sienna)", cursor: "pointer", lineHeight: 1 }}>▶</button>
+                        style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-border-sienna-button)", background: "var(--color-background-sienna)", color: "var(--color-text-sienna)", cursor: "pointer", lineHeight: 1 }}>▶</button>
                     </td>
                     <td style={{ width: "22%", paddingTop: 8, paddingBottom: 4, paddingRight: 8, verticalAlign: "top" }}>
                       <span style={{ fontFamily: "var(--font-mono)", color: "var(--color-accent-sienna)", fontWeight: 700, fontSize }}>{item.pt}</span>
                       {item.context && (
-                        <span style={{ display: "inline-block", marginLeft: 5, fontSize: Math.max(10, fontSize - 6), fontWeight: 700, padding: "1px 5px", borderRadius: 3, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid #fcd34d", verticalAlign: "middle", fontFamily: "var(--font-sans)" }}>context</span>
+                        <span style={{ display: "inline-block", marginLeft: 5, fontSize: Math.max(10, fontSize - 6), fontWeight: 700, padding: "1px 5px", borderRadius: 3, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid var(--color-border-warning)", verticalAlign: "middle", fontFamily: "var(--font-sans)" }}>context</span>
                       )}
                     </td>
                     <td style={{ width: "18%", paddingTop: 8, paddingBottom: 4, paddingRight: 8, verticalAlign: "top" }}>
@@ -9086,16 +9086,16 @@ const SlangTab = React.memo(function SlangTab({ fontSize, speakListPT, listFilte
               <div style={{ borderTop: "0.5px solid var(--color-border-tertiary)", padding: "6px 0 8px" }}>
                 <table style={tbl}><tbody>
                   {sec.items.map((item, ii) => (
-                    <tr key={ii} style={{ borderBottom: "1px solid #f3e8d0", verticalAlign: "top" }}>
+                    <tr key={ii} style={{ borderBottom: "1px solid var(--color-border-sienna-faint)", verticalAlign: "top" }}>
                       <td style={{ width: 32, paddingRight: 4, paddingTop: 8, paddingBottom: 8, verticalAlign: "top" }}>
                         <button onClick={() => speakListPT(item.pt)}
                           aria-label={`Hear: ${item.pt}`}
-                          style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid #d6c98a", background: "var(--color-background-sienna)", color: "var(--color-text-sienna)", cursor: "pointer", lineHeight: 1 }}>▶</button>
+                          style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-border-sienna-button)", background: "var(--color-background-sienna)", color: "var(--color-text-sienna)", cursor: "pointer", lineHeight: 1 }}>▶</button>
                       </td>
                       <td style={{ width: "22%", paddingTop: 8, paddingBottom: 4, paddingRight: 8, verticalAlign: "top" }}>
                         <span style={{ fontFamily: "var(--font-mono)", color: "var(--color-accent-sienna)", fontWeight: 700, fontSize }}>{item.pt}</span>
                         {item.context && (
-                          <span style={{ display: "inline-block", marginLeft: 5, fontSize: Math.max(10, fontSize - 6), fontWeight: 700, padding: "1px 5px", borderRadius: 3, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid #fcd34d", verticalAlign: "middle", fontFamily: "var(--font-sans)" }}>context</span>
+                          <span style={{ display: "inline-block", marginLeft: 5, fontSize: Math.max(10, fontSize - 6), fontWeight: 700, padding: "1px 5px", borderRadius: 3, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid var(--color-border-warning)", verticalAlign: "middle", fontFamily: "var(--font-sans)" }}>context</span>
                         )}
                       </td>
                       <td style={{ width: "18%", paddingTop: 8, paddingBottom: 4, paddingRight: 8, verticalAlign: "top" }}>
@@ -9185,6 +9185,16 @@ const LIGHT_VARS = {
   "--color-border-gender-f":      "#c87fd0",
   "--color-text-success":         "#065f46",
   "--color-background-success":   "#d1fae5",
+  // v4.1.6: tinted badges and blocks that were hard-coded light
+  "--color-tone-gray-bg": "#f3f4f6", "--color-tone-gray-text": "#6b7280", "--color-tone-gray-border": "#d1d5db",
+  "--color-tone-amber-bg": "#fffbeb", "--color-tone-amber-text": "#b45309", "--color-tone-amber-border": "#fde68a",
+  "--color-tone-red-bg": "#fef2f2", "--color-tone-red-text": "#dc2626", "--color-tone-red-border": "#fecaca",
+  "--color-tone-green-bg": "#f0fdf4", "--color-tone-green-text": "#15803d", "--color-tone-green-border": "#bbf7d0",
+  "--color-tone-blue-bg": "#eff6ff", "--color-tone-blue-text": "#1d4ed8", "--color-tone-blue-border": "#bfdbfe",
+  "--color-tone-yellow-bg": "#fefce8", "--color-tone-yellow-text": "#a16207", "--color-tone-yellow-border": "#fde68a",
+  "--color-tone-purple-bg": "#faf5ff", "--color-tone-purple-text": "#7e22ce", "--color-tone-purple-border": "#e9d5ff",
+  "--color-tone-orange-bg": "#fff7ed", "--color-tone-orange-text": "#c2410c", "--color-tone-orange-border": "#fed7aa",
+  "--color-border-sienna-faint": "#f3e8d0", "--color-border-sienna-button": "#d6c98a", "--color-border-warning": "#fcd34d",
 };
 const DARK_VARS = {
   // ── Typography ─────────────────────────────────────────────────────
@@ -9247,6 +9257,16 @@ const DARK_VARS = {
   "--color-border-gender-f":      "#6b1a85",
   "--color-text-success":         "#4ade80",
   "--color-background-success":   "#041a0e",
+  // v4.1.6: tinted badges and blocks that were hard-coded light
+  "--color-tone-gray-bg": "#222820", "--color-tone-gray-text": "#b5ab97", "--color-tone-gray-border": "#3a4237",
+  "--color-tone-amber-bg": "#2e1c03", "--color-tone-amber-text": "#fbbf24", "--color-tone-amber-border": "#6b4a10",
+  "--color-tone-red-bg": "#3a0d0d", "--color-tone-red-text": "#fca5a5", "--color-tone-red-border": "#7f1d1d",
+  "--color-tone-green-bg": "#062414", "--color-tone-green-text": "#4ade80", "--color-tone-green-border": "#14532d",
+  "--color-tone-blue-bg": "#0d1f3a", "--color-tone-blue-text": "#7fb8f0", "--color-tone-blue-border": "#1a3d6e",
+  "--color-tone-yellow-bg": "#2b2403", "--color-tone-yellow-text": "#fde047", "--color-tone-yellow-border": "#6b5a10",
+  "--color-tone-purple-bg": "#220a3d", "--color-tone-purple-text": "#d8b4fe", "--color-tone-purple-border": "#4c1d95",
+  "--color-tone-orange-bg": "#33160a", "--color-tone-orange-text": "#fb923c", "--color-tone-orange-border": "#7c3a12",
+  "--color-border-sienna-faint": "#3a2a14", "--color-border-sienna-button": "#6b4820", "--color-border-warning": "#7a5210",
 };
 
 // Stable message ID counter — incremented each time a message object is created.
@@ -10180,6 +10200,7 @@ function AppMain() {
   const [vocabError, setVocabError] = useState("");
   const [vocabReview, setVocabReview] = useState(() => validateVocabReview(ls("pe_vocab_review", []))); // v3.5.7 P2-001: drop entries that would crash the render
   const [vocabShowReview, setVocabShowReview] = useState(false);
+  const [confirmClearReview, setConfirmClearReview] = useState(false); // v4.1.6
   const [showVocab, setShowVocab] = useState(() => ls("pe_show_vocab", true));
   const [showTranslation, setShowTranslation] = useState(() => ls("pe_show_translation", true));
   const [showGenderColors, setShowGenderColors] = useState(() => { const v = ls("pe_gender_colors", false); return v === true || v === "true"; });
@@ -10733,7 +10754,9 @@ function AppMain() {
     window.speechSynthesis.speak(u);
   }, [azureKey, azureRegion, speakViaAzure]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
+  // v4.1.6: focus cards alone do not start the chat, so the start screen stays up and stays in view.
+  const chatStarted = messages.some(m => !m._idiomCard && !m._grammarCard);
+  useEffect(() => { if (chatStarted || loading) bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
 
   // Keep speakRef current so auto-speak effect never holds a stale speak closure.
   useEffect(() => { speakRef.current = speak; });
@@ -11203,6 +11226,13 @@ function AppMain() {
   // onEnd handler never holds a stale closure over it.
   // No dep array intentional — keeps sendMessageRef synchronized with the latest sendMessage closure on every render.
   useEffect(() => { sendMessageRef.current = sendMessage; });
+
+  // v4.1.6: the three "Practice in chat" buttons. Without a key, say why nothing was sent.
+  const practiceInChat = (prompt) => {
+    setActivePanel(null);
+    if (!apiKey) { setMicNotice("Practice in chat needs your Anthropic API key. Add it in ⚙ Settings."); return; }
+    setTimeout(() => { sendMessageRef.current?.(prompt); }, 100);
+  };
   // v4.1.4 (P3-003): a stable Retry callback. sendMessage is a new function on every render, and
   // AppMain renders on every streamed token, so passing it straight to MessageBubble defeated
   // React.memo and re-rendered the whole history per token.
@@ -12507,8 +12537,7 @@ function AppMain() {
                       style={{ marginLeft: "auto", fontSize: Math.max(11, fontSize - 4), fontWeight: 600, padding: "3px 10px", borderRadius: "var(--border-radius-md)", border: "1px solid var(--color-accent-blue)", background: "transparent", color: "var(--color-accent-blue)", cursor: "pointer", whiteSpace: "nowrap" }}
                       onClick={() => {
                         const prompt = `Give me 5 European Portuguese sentences using "${selectedVerb}". List the 5 Portuguese sentences separated by blank lines, with no numbering or bullet points. Then output the separator === on its own line. Then list the English translations in the same order, separated by blank lines, with no numbering or bullet points. Do not add any other text after the ===.`;
-                        setActivePanel(null);
-                        setTimeout(() => { sendMessageRef.current?.(prompt); }, 100);
+                        practiceInChat(prompt);
                       }}>Practice in chat</button>
                   </div>
                   {irreg && (
@@ -12637,8 +12666,7 @@ function AppMain() {
           {listTab === "grammar" && (
             <GrammarListTab fontSize={fontSize} speakListPT={speakListPT} onPractice={(label) => {
                 const prompt = `Give me 5 European Portuguese sentences that illustrate ${label}. List the 5 Portuguese sentences separated by blank lines, with no numbering or bullet points. Then output the separator === on its own line. Then list the English translations in the same order, separated by blank lines, with no numbering or bullet points. Do not add any other text after the ===.`;
-                setActivePanel(null);
-                setTimeout(() => { sendMessageRef.current?.(prompt); }, 100);
+                practiceInChat(prompt);
               }} />
           )}
           {listTab === "numbers" && (
@@ -12731,8 +12759,7 @@ function AppMain() {
                   style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: 600, padding: "3px 12px", borderRadius: 999, border: "1px solid var(--color-accent-blue)", background: "transparent", color: "var(--color-accent-blue)", cursor: "pointer", fontFamily: "var(--font-sans)", flexShrink: 0 }}
                   onClick={() => {
                     const prompt = `Give me 5 European Portuguese sentences using "${conjugation.infinitive}". List the 5 Portuguese sentences separated by blank lines, with no numbering or bullet points. Then output the separator === on its own line. Then list the English translations in the same order, separated by blank lines, with no numbering or bullet points. Do not add any other text after the ===.`;
-                    setActivePanel(null);
-                    setTimeout(() => { sendMessageRef.current?.(prompt); }, 100);
+                    practiceInChat(prompt);
                   }}>
                   Practice in chat
                 </button>
@@ -12936,11 +12963,19 @@ function AppMain() {
             </div>
           ) : (
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
                 <button style={{ textDecoration: "underline", cursor: "pointer", background: "transparent", border: "none", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)", padding: "2px 8px" }}
-                  onClick={() => setVocabShowReview(false)}>← BACK</button>
+                  onClick={() => { setVocabShowReview(false); setConfirmClearReview(false); }}>← BACK</button>
                 <span style={{ fontSize: Math.max(14, fontSize + 1), fontWeight: 500, color: "var(--color-text-primary)", textTransform: "uppercase" }}>Review list — {vocabReview.length} words</span>
-                <button style={{ ...toolBtn(false, fontSize), marginLeft: "auto", fontSize: Math.max(12, fontSize - 2) }} onClick={() => { setVocabReview([]); lsSet("pe_vocab_review", []); }}>Clear all</button>
+                {!confirmClearReview ? (
+                  <button style={{ ...toolBtn(false, fontSize), marginLeft: "auto", fontSize: Math.max(12, fontSize - 2) }} disabled={vocabReview.length === 0} onClick={() => setConfirmClearReview(true)}>Clear all</button>
+                ) : (
+                  <span role="alert" style={{ marginLeft: "auto", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-danger)" }}>
+                    Clear the whole review list? This can't be undone.
+                    <button style={{ ...toolBtn(false, fontSize), fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-danger)" }} onClick={() => { setVocabReview([]); lsSet("pe_vocab_review", []); setConfirmClearReview(false); }}>Clear</button>
+                    <button style={{ ...toolBtn(false, fontSize), fontSize: Math.max(12, fontSize - 2) }} onClick={() => setConfirmClearReview(false)}>Cancel</button>
+                  </span>
+                )}
               </div>
               {vocabReview.filter(c => c.is_bp_specific).length > 0 && (
                 <div style={{ marginBottom: 14 }}>
@@ -13012,8 +13047,15 @@ function AppMain() {
           </div>
         )}
         {/* Starting screen for an empty chat (v4.0.1) */}
-        {messages.length === 0 && !loading && (() => {
-          const verbEn = (ALL_VERBS_MAP.get(verbOfSession) || "").split(/[;,](?![^(]*\))/)[0].trim(); // first sense; commas inside brackets do not split
+        {!chatStarted && !loading && (() => {
+          // v4.1.6: set focuses are listed first; unset ones are grouped as "none".
+          const focuses = [
+            { name: "Verb", value: verbOfSession, color: IRREGULAR_VERBS_SET.has(verbOfSession) ? "var(--color-accent-maroon)" : "var(--color-accent-blue)" },
+            { name: "Idiom", value: focusIdiom?.pt, color: "var(--color-accent-violet)" },
+            { name: "Grammar", value: focusGrammar?.label, color: "var(--color-accent-teal)" },
+          ];
+          const setFocuses = focuses.filter(f => f.value);
+          const unsetNames = focuses.filter(f => !f.value).map(f => f.name).join(" and ");
           const starters = [
             { pt: "Olá! Como estás?", en: "Hi! How are you?" },
             { pt: "Pergunta-me sobre o meu dia.", en: "Ask me about my day." },
@@ -13029,10 +13071,11 @@ function AppMain() {
                 </p>
               </div>
               <p style={{ fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)", margin: 0 }}>
-                {verbOfSession ? <>
-                Focus verb: <b style={{ color: IRREGULAR_VERBS_SET.has(verbOfSession) ? "var(--color-accent-maroon)" : "var(--color-accent-blue)" }}>{verbOfSession}</b>
-                {verbEn && <>, {verbEn}</>} — your partner will use it a few times.{" "}
-                </> : <>No focus verb: your partner won't steer towards any particular verb.{" "}</>}
+                {setFocuses.length === 0 ? "The currently selected focuses for Verb, Idiom and Grammar practice are: none." : <>
+                  The currently selected focuses to practice are:
+                  {setFocuses.map((f, i) => <React.Fragment key={f.name}>{i > 0 && ";"} {f.name}: <b style={{ color: f.color }}>{f.value}</b></React.Fragment>)}
+                  {unsetNames && `; ${unsetNames}: none`}.
+                </>}{" "}
                 {isNarrow && <button onClick={() => setFocusSheetOpen(true)} style={{ border: "none", background: "none", padding: 0, color: "var(--color-accent-blue)", cursor: "pointer", fontSize: "inherit", fontFamily: "inherit", textDecoration: "underline" }}>Change</button>}
               </p>
               {!apiKey && (
@@ -13076,7 +13119,7 @@ function AppMain() {
             <button onClick={() => setMicNotice("")} aria-label="Dismiss" style={{ border: "none", background: "none", cursor: "pointer", color: "var(--color-text-tertiary)", fontSize: 14, padding: "0 2px" }}>✕</button>
           </div>
         )}
-        {!apiKey && messages.length > 0 && (
+        {!apiKey && chatStarted && (
           <div style={{ padding: "6px 10px", background: "var(--color-background-warning)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-warning)" }}>
             ⚠ No API key — open <strong>{isNarrow ? "More → ⚙ Settings" : "⚙ Settings"}</strong> and paste your Anthropic key to start chatting.
           </div>
