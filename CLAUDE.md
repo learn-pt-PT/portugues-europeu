@@ -41,7 +41,7 @@ Each session starts from the current committed state. A previous session's chang
 
 ## GitHub releases
 
-Create a release only when I ask for one. When you do, always fill in both the title and the full release notes without asking me first; never publish a release with an empty or title-only body. Tag the version's own commit (annotated tag vX.Y.Z), use the commit title as the release title, and build the notes from that version's commit message or GitHub descriptions with the sections Changed this session, Not changed, Deferred and Known risks. Put bullet markers on list entries so GitHub renders them as separate lines, and leave out the Co-Authored-By line. A release for an older version gets the label "None" so the newest version keeps "Latest".
+Whenever you push a version commit at my request, create its release straight away without asking (decided at v4.1.2). This does not authorize committing or pushing on your own. Always fill in both the title and the full release notes without asking me first; never publish a release with an empty or title-only body. Tag the version's own commit (annotated tag vX.Y.Z), use the commit title as the release title, and build the notes from that version's commit message or GitHub descriptions with the sections Changed this session, Not changed, Deferred and Known risks. Put bullet markers on list entries so GitHub renders them as separate lines, and leave out the Co-Authored-By line. A release for an older version gets the label "None" so the newest version keeps "Latest".
 
 ## Skills
 
