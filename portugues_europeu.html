@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.16 -->
+  <!-- version: 3.5.17 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +100,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.16", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "3.5.17", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -2400,9 +2400,9 @@ const OnomatopoeiaTab = React.memo(function OnomatopoeiaTab({ fontSize, speakLis
                     const showEN = rowShowsEN(rowKey);
                     return (
                       <tr key={ii} style={{ borderBottom: "1px solid var(--color-border-tertiary)", verticalAlign: "top" }}>
-                        {/* Play button */}
+                        {/* Play button: v3.5.17, the sound on its own, then the example sentence */}
                         <td style={{ width: 32, paddingLeft: 8, paddingRight: 4, paddingTop: 8, paddingBottom: 8, verticalAlign: "top" }}>
-                          <button onClick={() => speakListPT(item.example_pt)}
+                          <button onClick={() => speakListPT(`${item.pt}! ${item.example_pt}`)}
                             aria-label={`Hear: ${item.pt}`}
                             style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-border-tertiary)", background: "var(--color-surface)", cursor: "pointer", lineHeight: 1 }}>▶</button>
                         </td>
@@ -8068,6 +8068,11 @@ const COGNATE_EXTRAS_MAX = 100;
 const COGNATE_DRILL_SESSION = 20;
 const COGNATE_DIR_KEY = "pe_cognate_dir"; // localStorage key for direction preference
 
+// Cognate extras (stored or fresh from the model): only entries whose en and pt are non-empty text (v3.5.17, P4-002/P4-003).
+function validCognateExtras(raw) {
+  return Array.isArray(raw) ? raw.filter(ex => ex && typeof ex.en === "string" && ex.en.trim() && typeof ex.pt === "string" && ex.pt.trim()) : [];
+}
+
 // Normalise for comparison: lowercase, strip diacritics, strip leading article, strip punctuation.
 function normCognate(s) {
   if (!s) return "";
@@ -8239,7 +8244,8 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const micRef = React.useRef(null);
 
-  const [extras, setExtras] = React.useState(() => ls(COGNATE_EXTRAS_KEY, []));
+  // v3.5.17 (P4-002): keep only {en, pt} text pairs from storage; a corrupted value used to crash the drill.
+  const [extras, setExtras] = React.useState(() => validCognateExtras(ls(COGNATE_EXTRAS_KEY, [])));
   const [fetchingExtras, setFetchingExtras] = React.useState(false);
   const [extrasError, setExtrasError] = React.useState(null);
 
@@ -8426,8 +8432,8 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
       if (startArr === -1 || endArr === -1) throw new SyntaxError("No JSON array in response");
       const parsed = JSON.parse(raw.slice(startArr, endArr + 1));
       if (!Array.isArray(parsed)) throw new SyntaxError("Response is not an array");
-      const filtered = parsed.filter(ex => {
-        if (!ex.en || !ex.pt) return false;
+      // P4-003: drop malformed items one by one (a non-text en or pt used to throw and discard the whole batch).
+      const filtered = validCognateExtras(parsed).filter(ex => {
         if (hardcodedPt.has(normCognate(ex.pt))) return false;
         if (hardcodedEn.has(ex.en.toLowerCase().trim())) return false;
         return true;
@@ -10270,7 +10276,7 @@ function AppMain() {
         });
         if (seq !== azureSeqRef.current) return true; // superseded or stopped while fetching: drop silently
         if (!resp.ok) {
-          const errText = await resp.text();
+          const errText = await resp.text().catch(() => ""); // P4-004: keep the status-specific notice if the body cannot be read
           console.error(`Azure TTS ${resp.status}:`, errText);
           const hint = resp.status === 401 ? "check the key and region" : resp.status === 429 ? "too many requests" : "see console";
           setTtsNotice(`Azure voice failed (${resp.status}, ${hint}). Using the device voice.`);
