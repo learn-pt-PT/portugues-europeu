@@ -2,10 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- v4.0.0: Add to Home Screen on iPhone opens full screen, without Safari's address and tool bars. -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Português" />
+  <meta name="theme-color" content="#faf8f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 3.5.18 -->
+  <!-- version: 4.0.0 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -51,7 +58,7 @@
     #pe-loading svg { animation: pe-spin 1.4s cubic-bezier(0.4,0,0.6,1) infinite; opacity: 0.6; }
     @keyframes pe-spin { to { transform: rotate(360deg); } }
     /* Phones: iOS Safari zooms the page when a text field under 16px gets focus. */
-    @media (max-width: 600px) {
+    @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
       input, textarea, select { font-size: 16px !important; }
     }
   </style>
@@ -100,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "3.5.18", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.0.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -9601,8 +9608,8 @@ const HELP_SECTIONS = [
   { id: "layout", group: "Getting started", title: "Finding your way around", body: () => (<>
     <p><b>Top bar</b>: level buttons, <b>A− A+</b> to resize text for this session, <b>↺ Clear</b> to start a new chat, <b>▲ Collapse</b> to hide the top of the screen (tap the thin bar to bring it back), and the token meter (see “Long chats and token cost”).</p>
     <p><b>Focus bar</b>: Focus Verb, Focus Idiom, Focus Grammar and 🎭 Role Play. These shape what the conversation partner practises with you.</p>
-    <p><b>Tabs</b>: ☰ Lists, Conjugator, S&H Vocab, 🎧 Listening and ⚙ Settings each open over the chat. Press the same tab again to return to the chat. <b>? Help</b> opens this guide and <b>ℹ About</b> shows the version.</p>
-    <p>On a phone the companion photo is hidden; press <b>👤</b> to show it.</p>
+    <p><b>Tabs</b>: Chat, ☰ Lists, Conjugator, S&H Vocab, 🎧 Listening and ⚙ Settings. Each panel opens over the chat; press <b>Chat</b> (or the same tab again) to return. <b>? Help</b> opens this guide and <b>ℹ About</b> shows the version.</p>
+    <p><b>On a phone</b> the layout is compact. The tab bar at the bottom holds Chat, Lists, Conjugator, Listening and <b>More</b>. More holds Settings, S&H Vocab, Help, About, Clear chat, the companion, the voice options (speech language, speed and voice) and text size. The level is the menu at top right. Above the message box, the <b>Focus</b> button opens Focus Verb, Focus Idiom and Focus Grammar, and <b>🎭 Role play</b> opens the role play launcher. The companion photo is hidden by default; turn it on in More. On iPhone, Safari’s Share → <b>Add to Home Screen</b> runs the app full screen.</p>
   </>) },
 
   // ── Conversation
@@ -9914,6 +9921,16 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
+// Line icons for the phone bottom tab bar (v4.0.0). Stroke uses currentColor, so the active tab's colour applies.
+function PhoneTabIcon({ name }) {
+  const p = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" };
+  if (name === "chat") return <svg {...p}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>;
+  if (name === "lists") return <svg {...p}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></svg>;
+  if (name === "verbs") return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 9v11" /></svg>;
+  if (name === "listening") return <svg {...p}><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></svg>;
+  return <svg {...p}><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></svg>;
+}
+
 function App() {
   return <AppErrorBoundary><AppMain /></AppErrorBoundary>;
 }
@@ -10081,13 +10098,36 @@ function AppMain() {
   const [companionOpen, setCompanionOpen] = useState(() => ls("pe_companion_open", !window.matchMedia("(max-width: 600px)").matches)); // default: hidden on phones, shown on wider screens
   // Phone-width screen. There the "show companion" control sits in the header instead of
   // floating over the left edge, where it covered content such as the Conjugator's Random verb.
-  const [isNarrow, setIsNarrow] = useState(() => window.matchMedia("(max-width: 600px)").matches);
+  // v4.0.0: a phone held sideways is wider than 600 px but short; it gets the phone layout too.
+  const [isNarrow, setIsNarrow] = useState(() => window.matchMedia("(max-width: 600px), (max-height: 500px) and (pointer: coarse)").matches);
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 600px)");
+    const mq = window.matchMedia("(max-width: 600px), (max-height: 500px) and (pointer: coarse)");
     const onChange = e => setIsNarrow(e.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+  // iOS can leave the page scrolled up after the on-screen keyboard closes, which pushes the top bar
+  // off screen and leaves a gap under the tab bar. The layout never scrolls as a whole (each panel
+  // scrolls inside itself), so once no text field has focus, put the page back at the top (v4.0.0).
+  useEffect(() => {
+    if (!isNarrow) return;
+    const onFocusOut = () => setTimeout(() => {
+      const el = document.activeElement;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (!typing && (window.scrollY !== 0 || window.scrollX !== 0)) window.scrollTo(0, 0);
+    }, 100);
+    document.addEventListener("focusout", onFocusOut);
+    return () => document.removeEventListener("focusout", onFocusOut);
+  }, [isNarrow]);
+  // v4.0.0 phone layout: the More sheet (bottom tab bar) and the Focus sheet (chip above the message box).
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [focusSheetOpen, setFocusSheetOpen] = useState(false);
+  useEffect(() => {
+    if (!moreOpen && !focusSheetOpen) return;
+    const onKey = e => { if (e.key === "Escape") { setMoreOpen(false); setFocusSheetOpen(false); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [moreOpen, focusSheetOpen]);
   const [ttsRate, setTtsRate] = useState(() => ls("pe_tts_rate", 1.0));
   const ttsRateRef = useRef(ttsRate);
   const [voices, setVoices] = useState([]);
@@ -10954,8 +10994,65 @@ function AppMain() {
 
   const companionIsMale = selectedVoice?.name === "__azure_duarte__";
 
+  // Voice controls, defined once and placed in the voice bar on wider screens and in the
+  // More sheet on phones (v4.0.0), so the phone message box fits on one row.
+  const speechLangSelect = speechSupported && (
+    <select value={speechLang} onChange={e => setSpeechLang(e.target.value)} aria-label="Speech recognition language"
+      style={{ fontSize: Math.max(11, fontSize - 3), padding: "4px 6px", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", background: "var(--color-background-primary)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
+      <option value="pt-PT">PT-PT</option>
+      <option value="pt-BR">PT-BR</option>
+      <option value="en-US">EN-US</option>
+      <option value="en-GB">EN-GB</option>
+    </select>
+  );
+  const speedControl = ttsSupported && (
+    <div style={{ display: "flex", alignItems: "center", gap: 2, border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-lg)", overflow: "hidden", flexShrink: 0 }}>
+      <button
+        onClick={() => { const r = Math.max(0.25, Math.round((ttsRate - 0.05) * 100) / 100); setTtsRate(r); ttsRateRef.current = r; lsSet("pe_tts_rate", r); }}
+        disabled={ttsRate <= 0.25}
+        title="Slower"
+        aria-label="Decrease playback speed"
+        style={{ padding: isNarrow ? "10px 16px" : "4px 7px", fontSize: Math.max(12, fontSize - 2), border: "none", background: "var(--color-background-secondary)", color: ttsRate <= 0.25 ? "var(--color-text-tertiary)" : "var(--color-text-secondary)", cursor: ttsRate <= 0.25 ? "default" : "pointer" }}>−</button>
+      <span style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: 600, color: ttsRate !== 1.0 ? "var(--color-accent-blue)" : "var(--color-text-secondary)", minWidth: 36, textAlign: "center", padding: "0 2px" }}>
+        {Math.round(ttsRate * 100)}%
+      </span>
+      <button
+        onClick={() => { const r = Math.min(2.0, Math.round((ttsRate + 0.05) * 100) / 100); setTtsRate(r); ttsRateRef.current = r; lsSet("pe_tts_rate", r); }}
+        disabled={ttsRate >= 2.0}
+        title="Faster"
+        aria-label="Increase playback speed"
+        style={{ padding: isNarrow ? "10px 16px" : "4px 7px", fontSize: Math.max(12, fontSize - 2), border: "none", background: "var(--color-background-secondary)", color: ttsRate >= 2.0 ? "var(--color-text-tertiary)" : "var(--color-text-secondary)", cursor: ttsRate >= 2.0 ? "default" : "pointer" }}>+</button>
+    </div>
+  );
+  const noPtVoiceWarning = ttsSupported && !azureKey && voices.length > 0 && !voices.some(v => v.lang.startsWith("pt")) && (
+    <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-warning)", padding: "2px 4px" }} title="No Portuguese voice found on this device. Install one for best results.">⚠ No PT voice</span>
+  );
+  const voiceSelect = ttsSupported && (
+    <select
+      aria-label="Voice"
+      value={selectedVoice?.name || (azureKey && azureRegion ? "__azure_raquel__" : "")}
+      onChange={e => {
+        const v = e.target.value;
+        if (v === "__azure_raquel__") setSelectedVoice({ name: "__azure_raquel__", lang: "pt-PT", azureVoice: "pt-PT-RaquelNeural" });
+        else if (v === "__azure_fernanda__") setSelectedVoice({ name: "__azure_fernanda__", lang: "pt-PT", azureVoice: "pt-PT-FernandaNeural" });
+        else if (v === "__azure_duarte__") setSelectedVoice({ name: "__azure_duarte__", lang: "pt-PT", azureVoice: "pt-PT-DuarteNeural" });
+        else setSelectedVoice(voices.find(x => x.name === v) || null);
+      }}
+      style={{ fontSize: Math.max(11, fontSize - 3), padding: "4px 6px", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", background: "var(--color-background-primary)", color: "var(--color-text-secondary)", cursor: "pointer", maxWidth: isNarrow ? "100%" : 200, flex: 1, minWidth: 0 }}>
+      {azureKey && azureRegion && (<>
+        <option value="__azure_raquel__">MS Azure Raquel - Portuguese (Portugal) (pt-PT)</option>
+        <option value="__azure_fernanda__">MS Azure Fernanda - Portuguese (Portugal) (pt-PT)</option>
+        <option value="__azure_duarte__">MS Azure Duarte - Portuguese (Portugal) (pt-PT)</option>
+      </>)}
+      {voices.filter(v => v.lang.startsWith("pt") || v.lang.startsWith("en")).map(v => (
+        <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>
+      ))}
+    </select>
+  );
+  const clearChat = () => { chatAbortRef.current?.abort(); setMessages([]); setLastUsage(null); setRpCorpus(null); setCostSnooze(10000); };
+
   return (
-    <div style={{ display: "flex", flexDirection: "row", height: "100dvh", minHeight: 400, background: "var(--color-background-primary)", colorScheme: theme === "system" ? "light dark" : theme }}>
+    <div style={{ display: "flex", flexDirection: "row", height: "100dvh", minHeight: isNarrow ? 0 : 400, background: "var(--color-background-primary)", colorScheme: theme === "system" ? "light dark" : theme, paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
 
       {/* ── Companion sidebar (wider screens; phones get a floating portrait in the chat area) ── */}
       {companionOpen && !isNarrow && (
@@ -11028,7 +11125,7 @@ function AppMain() {
       )}
 
       {/* ── Main app column ── */}
-    <div style={{ colorScheme: theme === "system" ? "light dark" : theme, fontFamily: "var(--font-sans)", display: "flex", flexDirection: "column", flex: 1, minWidth: 0, height: "100dvh", minHeight: 400, background: "var(--color-background-primary)" }}>
+    <div style={{ colorScheme: theme === "system" ? "light dark" : theme, fontFamily: "var(--font-sans)", display: "flex", flexDirection: "column", flex: 1, minWidth: 0, height: "100dvh", minHeight: isNarrow ? 0 : 400, background: "var(--color-background-primary)" }}>
 
       {/* Accessibility: polite live region for API errors and status messages.
           Screen readers announce content changes here without interrupting flow. */}
@@ -11059,8 +11156,8 @@ function AppMain() {
         </div>
       )}
 
-      {/* Collapsed header bar — tap anywhere to expand */}
-      {headerCollapsed && (
+      {/* Collapsed header bar — tap anywhere to expand (wider screens; phones always use the compact bar) */}
+      {headerCollapsed && !isNarrow && (
         <div style={{ display: "flex", alignItems: "stretch", borderBottom: "1px solid var(--color-border-tertiary)", background: "var(--color-background-primary)", flexShrink: 0 }}>
         <button
           onClick={() => { setHeaderCollapsed(false); try { localStorage.setItem("pe_header_collapsed", "false"); } catch(e) {} }}
@@ -11084,10 +11181,28 @@ function AppMain() {
       )}
 
       {/* Collapsible header block */}
-      {!headerCollapsed && (
+      {(!headerCollapsed || isNarrow) && (
       <div style={{ display: "contents" }}>
 
+      {/* Phone top bar (v4.0.0): flag, title and level only; everything else is in More (bottom tab bar). */}
+      {isNarrow && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, height: 48, padding: "0 10px 0 14px", borderBottom: "1px solid var(--color-border-tertiary)", flexShrink: 0, background: "var(--color-background-primary)" }}>
+          <svg width="24" height="17" viewBox="0 0 28 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style={{ borderRadius: 2, flexShrink: 0, boxShadow: "0 1px 3px rgba(0,0,0,0.18)" }}>
+            <rect x="0" y="0" width="11" height="20" fill="#006600" />
+            <rect x="11" y="0" width="17" height="20" fill="#CC0000" />
+            <ellipse cx="11" cy="10" rx="5.5" ry="5.5" fill="none" stroke="#FFD700" strokeWidth="1.2" />
+            <rect x="8.2" y="7.5" width="5.6" height="5" rx="0.5" fill="#FFD700" fillOpacity="0.15" stroke="#FFD700" strokeWidth="0.8" />
+          </svg>
+          <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 18, letterSpacing: "-0.01em", color: "var(--color-text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Português Europeu</span>
+          <select aria-label="Level" value={level} onChange={e => applyLevel(e.target.value)}
+            style={{ height: 34, padding: "0 8px", borderRadius: 8, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-accent-blue)", fontWeight: 600, fontFamily: "var(--font-sans)", cursor: "pointer", flexShrink: 0 }}>
+            {LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </div>
+      )}
+
             {/* Header */}
+      {!isNarrow && (
       <div style={{ padding: "10px 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, gap: 12, flexWrap: "wrap", background: "var(--color-background-primary)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <svg width="32" height="22" viewBox="0 0 28 20" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: 3, flexShrink: 0, boxShadow: "0 1px 3px rgba(0,0,0,0.18)" }}>
@@ -11148,9 +11263,25 @@ function AppMain() {
           })()}
         </div>
       </div>
+      )}
 
-      {/* Focus bar */}
-      <div style={{ padding: "6px 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", alignItems: "center", gap: 10, flexShrink: 0, background: "var(--color-background-primary)", flexWrap: "wrap" }}>
+      {/* Focus bar (phones: a sheet from the top, opened by the Focus button above the message box) */}
+      {isNarrow && focusSheetOpen && (
+        <div role="presentation" onClick={() => setFocusSheetOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 8999, background: "rgba(0,0,0,0.35)" }} />
+      )}
+      <div role={isNarrow ? "dialog" : undefined} aria-label={isNarrow ? "Conversation focus" : undefined}
+        style={isNarrow
+          ? (focusSheetOpen
+              ? { position: "fixed", top: 0, left: 0, right: 0, zIndex: 9000, padding: "10px 16px 18px", paddingTop: "calc(10px + env(safe-area-inset-top))", paddingLeft: "calc(16px + env(safe-area-inset-left))", paddingRight: "calc(16px + env(safe-area-inset-right))", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14, background: "var(--color-background-primary)", borderRadius: "0 0 16px 16px", boxShadow: "0 8px 24px rgba(0,0,0,0.22)" }
+              : { display: "none" })
+          : { padding: "6px 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", alignItems: "center", gap: 10, flexShrink: 0, background: "var(--color-background-primary)", flexWrap: "wrap" }}>
+        {isNarrow && (
+          <div style={{ alignSelf: "stretch", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 17, fontWeight: 600, color: "var(--color-text-primary)" }}>Conversation focus</span>
+            <button onClick={() => setFocusSheetOpen(false)}
+              style={{ minHeight: 44, padding: "0 14px", border: "none", background: "transparent", color: "var(--color-accent-blue)", fontSize: 16, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)" }}>Done</button>
+          </div>
+        )}
         {/* Focus Verb */}
         <div ref={verbDropdownRef} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: Math.max(10, fontSize - 6), fontWeight: 600, color: "var(--color-text-tertiary)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Focus Verb</span>
@@ -11283,8 +11414,8 @@ function AppMain() {
 
         {/* Roleplay toggle button — rightmost item in focus bar */}
         <button
-          onClick={() => setRpOpen(o => !o)}
-          style={{ ...toolBtn(rpOpen, fontSize), marginLeft: "auto", borderRadius: 6, fontSize: Math.max(11, fontSize - 3), background: rpOpen ? "var(--color-background-green)" : undefined, color: rpOpen ? "var(--color-accent-blue)" : "var(--color-text-secondary)", border: rpOpen ? "1px solid var(--color-border-green)" : "1px solid var(--color-border-tertiary)", padding: "3px 10px", whiteSpace: "nowrap" }}>
+          onClick={() => { setRpOpen(o => !o); setFocusSheetOpen(false); }}
+          style={{ ...toolBtn(rpOpen, fontSize), marginLeft: isNarrow ? 0 : "auto", minHeight: isNarrow ? 44 : undefined, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), background: rpOpen ? "var(--color-background-green)" : undefined, color: rpOpen ? "var(--color-accent-blue)" : "var(--color-text-secondary)", border: rpOpen ? "1px solid var(--color-border-green)" : "1px solid var(--color-border-tertiary)", padding: "3px 10px", whiteSpace: "nowrap" }}>
           🎭 Role Play
         </button>
       </div>
@@ -11302,7 +11433,14 @@ function AppMain() {
           tabs[next].focus();
           e.preventDefault();
         }}
-        style={{ padding: "0 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: "flex", gap: 0, flexWrap: "wrap", flexShrink: 0, background: "var(--color-background-primary)" }}>
+        style={{ padding: "0 20px", borderBottom: "1px solid var(--color-border-tertiary)", display: isNarrow ? "none" : "flex", gap: 0, flexWrap: "wrap", flexShrink: 0, background: "var(--color-background-primary)" }}>
+        {/* v4.0.0: explicit Chat tab, so returning to the chat no longer means pressing the open panel's tab again */}
+        <button
+          role="tab"
+          aria-selected={activePanel === null}
+          tabIndex={activePanel === null ? 0 : -1}
+          style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: activePanel === null ? 600 : 400, padding: "10px 14px", background: "transparent", border: "none", borderBottom: activePanel === null ? "2px solid var(--color-accent-blue)" : "2px solid transparent", color: activePanel === null ? "var(--color-accent-blue)" : "var(--color-text-secondary)", cursor: "pointer", fontFamily: "var(--font-sans)", outline: "none", whiteSpace: "nowrap", letterSpacing: "0.01em", transition: "color 0.15s, border-color 0.15s", marginBottom: -1 }}
+          onClick={() => setActivePanel(null)}>Chat</button>
         {PANELS.filter(p => p.id !== "vocab" || showVocab).map(p => {
           const isSettings = p.id === "settings";
           const isActive = activePanel === p.id;
@@ -12567,10 +12705,10 @@ function AppMain() {
 
       {/* Footer */}
       {(activePanel !== "lists" && activePanel !== "verblookup" && activePanel !== "vocab" && activePanel !== "listening" && activePanel !== "settings") && (
-      <div style={{ padding: "10px 16px", borderTop: "1px solid var(--color-border-tertiary)", display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+      <div style={{ padding: isNarrow ? "8px 10px" : "10px 16px", borderTop: "1px solid var(--color-border-tertiary)", display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
         {!apiKey && (
           <div style={{ padding: "6px 10px", background: "var(--color-background-warning)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-warning)" }}>
-            ⚠ No API key — open <strong>⚙ Settings</strong> and paste your Anthropic key to start chatting.
+            ⚠ No API key — open <strong>{isNarrow ? "More → ⚙ Settings" : "⚙ Settings"}</strong> and paste your Anthropic key to start chatting.
           </div>
         )}
         {/* Long-chat reminder (v3.5.0): every message re-sends the whole conversation, so each reply
@@ -12592,34 +12730,48 @@ function AppMain() {
             </div>
           );
         })()}
+        {/* Phones (v4.0.0): Focus and Role play chips, replacing the focus bar at the top */}
+        {isNarrow && (
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button onClick={() => setFocusSheetOpen(true)} aria-label="Conversation focus"
+              style={{ flex: 1, minWidth: 0, minHeight: 34, display: "flex", alignItems: "center", gap: 6, padding: "0 12px", borderRadius: 17, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-text-secondary)", fontSize: 13, fontFamily: "var(--font-sans)", cursor: "pointer", textAlign: "left" }}>
+              <span style={{ flexShrink: 0, color: "var(--color-text-tertiary)", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 10 }}>Focus</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <b style={{ color: IRREGULAR_VERBS_SET.has(verbOfSession) ? "var(--color-accent-maroon)" : "var(--color-accent-blue)" }}>{verbOfSession}</b>
+                {focusIdiom && <span style={{ color: "var(--color-accent-violet)" }}> · {focusIdiom.pt}</span>}
+                {focusGrammar && <span style={{ color: "var(--color-accent-teal)" }}> · {focusGrammar.label}</span>}
+              </span>
+              <span aria-hidden="true" style={{ flexShrink: 0 }}>▾</span>
+            </button>
+            <button onClick={() => setRpOpen(o => !o)} aria-pressed={rpOpen}
+              style={{ flexShrink: 0, minHeight: 34, padding: "0 12px", borderRadius: 17, border: rpOpen ? "1px solid var(--color-border-green)" : "1px solid var(--color-border-tertiary)", background: rpOpen ? "var(--color-background-green)" : "var(--color-background-secondary)", color: rpOpen ? "var(--color-accent-blue)" : "var(--color-text-secondary)", fontSize: 13, fontFamily: "var(--font-sans)", cursor: "pointer", whiteSpace: "nowrap" }}>
+              🎭 Role play
+            </button>
+          </div>
+        )}
+        {/* Phones: voice buttons and message box share one row; wider screens keep two rows */}
+        <div style={isNarrow ? { display: "flex", gap: 6, alignItems: "flex-end" } : { display: "contents" }}>
         {/* Voice controls row */}
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: isNarrow ? "nowrap" : "wrap", flexShrink: 0 }}>
           {/* Mic button */}
           {speechSupported && (
             <button
               onClick={listening ? stopListening : startListening}
               aria-label={listening ? "Stop recording" : "Start recording"}
               title={listening ? "Stop listening" : `Speak (${speechLang})`}
-              style={{ padding: "6px 12px", fontSize: Math.max(15, fontSize + 3), borderRadius: "var(--border-radius-lg)", border: listening ? "2px solid var(--color-text-danger)" : "1px solid var(--color-accent-blue)", background: listening ? "var(--color-background-danger)" : "var(--color-background-green)", color: listening ? "var(--color-text-danger)" : "var(--color-accent-blue)", cursor: "pointer", flexShrink: 0 }}>
+              style={{ padding: "6px 12px", fontSize: Math.max(15, fontSize + 3), borderRadius: "var(--border-radius-lg)", border: listening ? "2px solid var(--color-text-danger)" : "1px solid var(--color-accent-blue)", background: listening ? "var(--color-background-danger)" : "var(--color-background-green)", color: listening ? "var(--color-text-danger)" : "var(--color-accent-blue)", cursor: "pointer", flexShrink: 0, ...(isNarrow ? { width: 44, height: 44, padding: 0, fontSize: 18 } : {}) }}>
               {listening ? "⏹" : "🎤"}
             </button>
           )}
-          {/* Speech language toggle */}
-          {speechSupported && (
-            <select value={speechLang} onChange={e => setSpeechLang(e.target.value)}
-              style={{ fontSize: Math.max(11, fontSize - 3), padding: "4px 6px", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", background: "var(--color-background-primary)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
-              <option value="pt-PT">PT-PT</option>
-              <option value="pt-BR">PT-BR</option>
-              <option value="en-US">EN-US</option>
-              <option value="en-GB">EN-GB</option>
-            </select>
-          )}
+          {/* Speech language toggle (phones: in the More sheet) */}
+          {!isNarrow && speechLangSelect}
           {/* TTS toggle */}
           {ttsSupported && (
             <button onClick={() => { setTtsEnabled(o => !o); if (speaking) stopSpeaking(); }}
               title={ttsEnabled ? "Auto-speak on — click to turn off" : "Auto-speak off — click to turn on"}
-              style={{ padding: "6px 12px", fontSize: Math.max(12, fontSize - 2), borderRadius: "var(--border-radius-lg)", border: ttsEnabled ? "2px solid var(--color-accent-blue)" : "1px solid var(--color-border-tertiary)", background: ttsEnabled ? "var(--color-background-info)" : "var(--color-background-secondary)", color: ttsEnabled ? "var(--color-accent-blue)" : "var(--color-text-secondary)", cursor: "pointer", fontWeight: ttsEnabled ? 700 : 400, flexShrink: 0 }}>
-              {speaking ? "🔊 …" : ttsEnabled ? "🔊 ON" : "🔇 OFF"}
+              aria-label={ttsEnabled ? "Auto-speak on" : "Auto-speak off"} aria-pressed={ttsEnabled}
+              style={{ padding: "6px 12px", fontSize: Math.max(12, fontSize - 2), borderRadius: "var(--border-radius-lg)", border: ttsEnabled ? "2px solid var(--color-accent-blue)" : "1px solid var(--color-border-tertiary)", background: ttsEnabled ? "var(--color-background-info)" : "var(--color-background-secondary)", color: ttsEnabled ? "var(--color-accent-blue)" : "var(--color-text-secondary)", cursor: "pointer", fontWeight: ttsEnabled ? 700 : 400, flexShrink: 0, ...(isNarrow ? { width: 44, height: 44, padding: 0, fontSize: 18 } : {}) }}>
+              {isNarrow ? (ttsEnabled || speaking ? "🔊" : "🔇") : speaking ? "🔊 …" : ttsEnabled ? "🔊 ON" : "🔇 OFF"}
             </button>
           )}
           {/* Stop-all button — visible whenever audio is playing */}
@@ -12627,61 +12779,20 @@ function AppMain() {
             <button onClick={stopSpeaking}
               title="Stop playback"
               aria-label="Stop speaking"
-              style={{ padding: "6px 10px", fontSize: Math.max(13, fontSize - 1), borderRadius: "var(--border-radius-lg)", border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-text-secondary)", cursor: "pointer", flexShrink: 0 }}>⏹</button>
+              style={{ padding: "6px 10px", fontSize: Math.max(13, fontSize - 1), borderRadius: "var(--border-radius-lg)", border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-text-secondary)", cursor: "pointer", flexShrink: 0, ...(isNarrow ? { width: 44, height: 44, padding: 0 } : {}) }}>⏹</button>
           )}
-          {/* Speed control */}
-          {ttsSupported && (
-            <div style={{ display: "flex", alignItems: "center", gap: 2, border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-lg)", overflow: "hidden", flexShrink: 0 }}>
-              <button
-                onClick={() => { const r = Math.max(0.25, Math.round((ttsRate - 0.05) * 100) / 100); setTtsRate(r); ttsRateRef.current = r; lsSet("pe_tts_rate", r); }}
-                disabled={ttsRate <= 0.25}
-                title="Slower"
-                aria-label="Decrease playback speed"
-                style={{ padding: "4px 7px", fontSize: Math.max(12, fontSize - 2), border: "none", background: "var(--color-background-secondary)", color: ttsRate <= 0.25 ? "var(--color-text-tertiary)" : "var(--color-text-secondary)", cursor: ttsRate <= 0.25 ? "default" : "pointer" }}>−</button>
-              <span style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: 600, color: ttsRate !== 1.0 ? "var(--color-accent-blue)" : "var(--color-text-secondary)", minWidth: 36, textAlign: "center", padding: "0 2px" }}>
-                {Math.round(ttsRate * 100)}%
-              </span>
-              <button
-                onClick={() => { const r = Math.min(2.0, Math.round((ttsRate + 0.05) * 100) / 100); setTtsRate(r); ttsRateRef.current = r; lsSet("pe_tts_rate", r); }}
-                disabled={ttsRate >= 2.0}
-                title="Faster"
-                aria-label="Increase playback speed"
-                style={{ padding: "4px 7px", fontSize: Math.max(12, fontSize - 2), border: "none", background: "var(--color-background-secondary)", color: ttsRate >= 2.0 ? "var(--color-text-tertiary)" : "var(--color-text-secondary)", cursor: ttsRate >= 2.0 ? "default" : "pointer" }}>+</button>
-            </div>
-          )}
-          {/* Voice selector */}
-          {ttsSupported && !azureKey && voices.length > 0 && !voices.some(v => v.lang.startsWith("pt")) && (
-            <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-warning)", padding: "2px 4px" }} title="No Portuguese voice found on this device. Install one for best results.">⚠ No PT voice</span>
-          )}
-          {ttsSupported && (
-            <select
-              value={selectedVoice?.name || (azureKey && azureRegion ? "__azure_raquel__" : "")}
-              onChange={e => {
-                const v = e.target.value;
-                if (v === "__azure_raquel__") setSelectedVoice({ name: "__azure_raquel__", lang: "pt-PT", azureVoice: "pt-PT-RaquelNeural" });
-                else if (v === "__azure_fernanda__") setSelectedVoice({ name: "__azure_fernanda__", lang: "pt-PT", azureVoice: "pt-PT-FernandaNeural" });
-                else if (v === "__azure_duarte__") setSelectedVoice({ name: "__azure_duarte__", lang: "pt-PT", azureVoice: "pt-PT-DuarteNeural" });
-                else setSelectedVoice(voices.find(x => x.name === v) || null);
-              }}
-              style={{ fontSize: Math.max(11, fontSize - 3), padding: "4px 6px", border: "1px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", background: "var(--color-background-primary)", color: "var(--color-text-secondary)", cursor: "pointer", maxWidth: 200, flex: 1 }}>
-              {azureKey && azureRegion && (<>
-                <option value="__azure_raquel__">MS Azure Raquel - Portuguese (Portugal) (pt-PT)</option>
-                <option value="__azure_fernanda__">MS Azure Fernanda - Portuguese (Portugal) (pt-PT)</option>
-                <option value="__azure_duarte__">MS Azure Duarte - Portuguese (Portugal) (pt-PT)</option>
-              </>)}
-              {voices.filter(v => v.lang.startsWith("pt") || v.lang.startsWith("en")).map(v => (
-                <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>
-              ))}
-            </select>
-          )}
+          {/* Speed control, no-PT-voice warning and voice selector (phones: in the More sheet) */}
+          {!isNarrow && speedControl}
+          {!isNarrow && noPtVoiceWarning}
+          {!isNarrow && voiceSelect}
         </div>
         {/* Input row */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, ...(isNarrow ? { flex: 1, minWidth: 0 } : {}) }}>
           <div style={{ display: "flex", gap: 8 }}>
             <textarea ref={inputRef}
               aria-label="Mensagem"
-              style={{ flex: 1, fontSize, padding: "8px 14px", border: "1px solid var(--color-border-tertiary)", borderRadius: 10, resize: "none", background: "var(--color-background-primary)", color: "var(--color-text-primary)", lineHeight: 1.5, minHeight: 38, maxHeight: 120, fontFamily: "var(--font-sans)", outline: "none", overflowY: "auto", transition: "border-color 0.15s" }}
-              rows={1} placeholder="Type or use 🎤 to speak…"
+              style={{ flex: 1, minWidth: 0, fontSize, padding: isNarrow ? "9px 12px" : "8px 14px", border: "1px solid var(--color-border-tertiary)", borderRadius: isNarrow ? 22 : 10, resize: "none", background: "var(--color-background-primary)", color: "var(--color-text-primary)", lineHeight: 1.5, minHeight: isNarrow ? 44 : 38, maxHeight: 120, fontFamily: "var(--font-sans)", outline: "none", overflowY: "auto", transition: "border-color 0.15s" }}
+              rows={1} placeholder={isNarrow ? "Escreve ou fala…" : "Type or use 🎤 to speak…"}
               maxLength={6000}
               value={input}
               onChange={e => {
@@ -12694,18 +12805,99 @@ function AppMain() {
                 el.style.height = Math.min(el.scrollHeight, 120) + "px";
               }}
               onKeyDown={handleKey} />
-            <button style={{ padding: "8px 18px", fontSize: Math.max(12, fontSize - 2), borderRadius: 10, border: "none", background: loading || (!input.trim() && !listening) ? "var(--color-background-secondary)" : "var(--color-accent-blue)", color: loading || (!input.trim() && !listening) ? "var(--color-text-tertiary)" : "#fff", cursor: loading || (!input.trim() && !listening) ? "default" : "pointer", fontWeight: 600, letterSpacing: "0.04em", transition: "background 0.15s" }}
+            <button style={{ padding: "8px 18px", fontSize: Math.max(12, fontSize - 2), borderRadius: 10, border: "none", background: loading || (!input.trim() && !listening) ? "var(--color-background-secondary)" : "var(--color-accent-blue)", color: loading || (!input.trim() && !listening) ? "var(--color-text-tertiary)" : "#fff", cursor: loading || (!input.trim() && !listening) ? "default" : "pointer", fontWeight: 600, letterSpacing: "0.04em", transition: "background 0.15s", ...(isNarrow ? { width: 44, height: 44, padding: 0, borderRadius: 22, flexShrink: 0, alignSelf: "flex-end", display: "flex", alignItems: "center", justifyContent: "center" } : {}) }}
               aria-label="Send message"
-              onClick={() => sendMessage()} disabled={loading || (!input.trim() && !listening)}>Enviar</button>
+              onClick={() => sendMessage()} disabled={loading || (!input.trim() && !listening)}>
+              {isNarrow
+                ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></svg>
+                : "Enviar"}
+            </button>
           </div>
-          {input.length > 0 && (
+          {input.length > 0 && (!isNarrow || input.length >= 5000) && (
             <div style={{ textAlign: "right", fontSize: Math.max(10, fontSize - 5), color: input.length >= 5500 ? "var(--color-text-danger)" : "var(--color-text-tertiary)", paddingRight: 2 }}>
               {input.length.toLocaleString()} / 6,000
             </div>
           )}
         </div>
+        </div>{/* end phone one-row wrapper */}
       </div>
       )}
+
+      {/* Phone bottom tab bar (v4.0.0) */}
+      {isNarrow && (() => {
+        const moreActive = moreOpen || activePanel === "settings" || activePanel === "vocab";
+        const tabs = [
+          { key: "chat", label: "Chat", icon: "chat", active: activePanel === null && !moreOpen, go: () => { setMoreOpen(false); setActivePanel(null); } },
+          { key: "lists", label: "Lists", icon: "lists", active: activePanel === "lists" && !moreOpen, go: () => { setMoreOpen(false); setActivePanel("lists"); } },
+          { key: "verblookup", label: "Conjugator", icon: "verbs", active: activePanel === "verblookup" && !moreOpen, go: () => { setMoreOpen(false); setActivePanel("verblookup"); } },
+          { key: "listening", label: "Listening", icon: "listening", active: activePanel === "listening" && !moreOpen, go: () => { setMoreOpen(false); setActivePanel("listening"); } },
+          { key: "more", label: "More", icon: "more", active: moreActive, go: () => setMoreOpen(o => !o) },
+        ];
+        return (
+          <nav aria-label="Main" style={{ display: "flex", flexShrink: 0, borderTop: "1px solid var(--color-border-tertiary)", background: "var(--color-background-primary)", paddingBottom: "env(safe-area-inset-bottom)", position: "relative", zIndex: moreOpen ? 9002 : undefined }}>
+            {tabs.map(t => (
+              <button key={t.key} onClick={t.go} aria-current={t.active ? "page" : undefined}
+                style={{ flex: 1, minWidth: 0, height: 54, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, border: "none", background: "transparent", cursor: "pointer", color: t.active ? "var(--color-accent-blue)" : "var(--color-text-tertiary)", fontFamily: "var(--font-sans)", fontSize: 11, fontWeight: t.active ? 600 : 500, padding: 0 }}>
+                <PhoneTabIcon name={t.icon} />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+        );
+      })()}
+
+      {/* Phone More sheet (v4.0.0): everything that does not need to be on screen all the time */}
+      {isNarrow && moreOpen && (() => {
+        const row = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 48, padding: "0 4px", border: "none", borderBottom: "1px solid var(--color-border-tertiary)", background: "transparent", color: "var(--color-text-primary)", fontSize: 16, fontFamily: "var(--font-sans)", textAlign: "left", cursor: "pointer" };
+        const head = { fontSize: 11, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-tertiary)", margin: "18px 4px 4px" };
+        const ico = { width: 24, flexShrink: 0, textAlign: "center", color: "var(--color-text-secondary)" };
+        const go = (id) => { setMoreOpen(false); setActivePanel(id); };
+        const msgCount = messages.filter(m => m.role === "user" || m.role === "assistant").length;
+        const used = lastUsage?.input_tokens || 0;
+        const usedText = used < 1000 ? String(used) : (used / 1000).toFixed(1) + "k";
+        return (<>
+          <div role="presentation" onClick={() => setMoreOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 9000, background: "rgba(0,0,0,0.35)" }} />
+          <div role="dialog" aria-modal="true" aria-label="More"
+            style={{ position: "fixed", left: 0, right: 0, bottom: "calc(55px + env(safe-area-inset-bottom))", zIndex: 9001, maxHeight: "calc(100dvh - 120px)", overflowY: "auto", background: "var(--color-background-primary)", borderRadius: "16px 16px 0 0", boxShadow: "0 -8px 24px rgba(0,0,0,0.2)", padding: "6px 16px 16px", paddingLeft: "calc(16px + env(safe-area-inset-left))", paddingRight: "calc(16px + env(safe-area-inset-right))", color: "var(--color-text-primary)" }}>
+            <div style={{ width: 36, height: 4, borderRadius: 2, background: "var(--color-border-tertiary)", margin: "4px auto 6px" }} aria-hidden="true" />
+            <p style={head}>Go to</p>
+            <button style={row} onClick={() => go("settings")}><span aria-hidden="true" style={ico}>⚙</span>Settings</button>
+            {showVocab && <button style={row} onClick={() => go("vocab")}><span aria-hidden="true" style={ico}>📖</span>S&amp;H Vocab</button>}
+            <button style={row} onClick={() => { setMoreOpen(false); setHelpOpen(""); }}><span aria-hidden="true" style={ico}>?</span>Help</button>
+            <button style={row} onClick={() => { setMoreOpen(false); setAboutOpen(true); }}><span aria-hidden="true" style={ico}>ℹ</span>About</button>
+            <p style={head}>Chat</p>
+            <button style={row} onClick={() => { clearChat(); setMoreOpen(false); setActivePanel(null); }}>
+              <span aria-hidden="true" style={ico}>↺</span>
+              <span style={{ flex: 1 }}>Clear chat</span>
+              {lastUsage && <span style={{ fontSize: 12, color: "var(--color-text-tertiary)", fontFamily: "var(--font-mono)" }}>{usedText} tok · {msgCount} msg</span>}
+            </button>
+            <button style={row} onClick={() => { const next = !companionOpen; setCompanionOpen(next); lsSet("pe_companion_open", next); }}>
+              <span aria-hidden="true" style={ico}>👤</span>
+              <span style={{ flex: 1 }}>Companion photo</span>
+              <span style={{ fontSize: 14, color: companionOpen ? "var(--color-accent-blue)" : "var(--color-text-tertiary)", fontWeight: 600 }}>{companionOpen ? "On" : "Off"}</span>
+            </button>
+            {(speechSupported || ttsSupported) && <p style={head}>Voice</p>}
+            {speechSupported && (
+              <div style={{ ...row, cursor: "default" }}><span style={{ flex: 1 }}>Speech input language</span>{speechLangSelect}</div>
+            )}
+            {ttsSupported && (
+              <div style={{ ...row, cursor: "default" }}><span style={{ flex: 1 }}>Reading speed</span>{speedControl}</div>
+            )}
+            {ttsSupported && (
+              <div style={{ ...row, cursor: "default", gap: 10 }}><span style={{ flexShrink: 0 }}>Voice</span>{voiceSelect}</div>
+            )}
+            {noPtVoiceWarning && <div style={{ padding: "6px 4px" }}>{noPtVoiceWarning}</div>}
+            <p style={head}>Text size</p>
+            <div style={{ ...row, cursor: "default", borderBottom: "none" }}>
+              <span style={{ flex: 1 }}>{fontSize}px{fontOffset !== 0 ? " (this session)" : ""}</span>
+              <div style={{ display: "flex", border: "1px solid var(--color-border-tertiary)", borderRadius: 10, overflow: "hidden" }}>
+                <button aria-label="Decrease font size" onClick={() => adjustFontOffset(-1)} style={{ width: 52, height: 40, border: "none", background: "var(--color-background-secondary)", color: "var(--color-text-secondary)", fontSize: 15, cursor: "pointer" }}>A−</button>
+                <button aria-label="Increase font size" onClick={() => adjustFontOffset(1)} style={{ width: 52, height: 40, border: "none", borderLeft: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-text-secondary)", fontSize: 15, cursor: "pointer" }}>A+</button>
+              </div>
+            </div>
+          </div>
+        </>);
+      })()}
 
       {/* Help modal (v3.5.0): How-to sections from HELP_SECTIONS */}
       {helpOpen !== false && (
