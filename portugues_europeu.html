@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.2.1 -->
+  <!-- version: 4.2.2 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.2.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.2.2", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -6300,6 +6300,10 @@ const IpaWordCard = React.memo(function IpaWordCard({ side, pair, fontSize, spea
   );
 });
 
+// v4.2.2: voices the Min. Pairs quiz rotates through, so the contrast is learned rather than one voice.
+const PE_PAIR_VOICES = ["pt-PT-RaquelNeural", "pt-PT-FernandaNeural", "pt-PT-DuarteNeural"];
+const pePairVoiceName = (id) => id.replace("pt-PT-", "").replace("Neural", "");
+
 const MinimalPairs = React.memo(function MinimalPairs({
   pairIndex, setPairIndex,
   pairsOrder, setPairsOrder,
@@ -6307,9 +6311,14 @@ const MinimalPairs = React.memo(function MinimalPairs({
   quizTarget, setQuizTarget,
   quizResult, setQuizResult,
   pairsScore, setPairsScore,
-  fontSize, speakListPT, speechSupported,
+  fontSize, speakListPT, speechSupported, canVaryVoices,
 }) {
   const [contrastFilter, setContrastFilter] = useState("all");
+  // v4.2.2: one Azure voice per quiz card (kept for Play again), never the same twice in a row.
+  const [varyVoices, setVaryVoices] = useState(() => lsBool("pe_pairs_vary_voices", true));
+  const [quizVoice, setQuizVoice] = useState(() => pickRandom(PE_PAIR_VOICES));
+  const newQuizVoice = () => setQuizVoice(prev => pickRandom(PE_PAIR_VOICES.filter(v => v !== prev)));
+  const rotating = canVaryVoices && varyVoices;
 
   // Changes 6 & 7: mic state for MinimalPairs quiz
   const [micActive, setMicActive]     = useState(false);
@@ -6451,12 +6460,13 @@ const MinimalPairs = React.memo(function MinimalPairs({
   };
   const startQuiz = () => {
     shuffle();
+    newQuizVoice();
     setQuizTarget(Math.random() < 0.5 ? "a" : "b");
     setQuizResult(null);
     setHeardText(""); setMicNotice("");
   };
   const playQuizWord = () => {
-    if (quizTarget) speakListPT(pair[quizTarget].word);
+    if (quizTarget) speakListPT(pair[quizTarget].word, "pt-PT", rotating ? quizVoice : undefined);
   };
   const guess = (choice) => {
     const correct = choice === quizTarget;
@@ -6467,6 +6477,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
     stopMic();
     const nextIdx = (pairIndex + 1) % poolSize;
     setPairIndex(nextIdx);
+    newQuizVoice();
     setQuizResult(null);
     setHeardText(""); setMicNotice("");
     if (pairsQuizMode) setQuizTarget(Math.random() < 0.5 ? "a" : "b");
@@ -6475,6 +6486,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
     stopMic();
     const prevIdx = (pairIndex - 1 + poolSize) % poolSize;
     setPairIndex(prevIdx);
+    newQuizVoice();
     setQuizResult(null);
     setHeardText(""); setMicNotice("");
     if (pairsQuizMode) setQuizTarget(Math.random() < 0.5 ? "a" : "b");
@@ -6517,6 +6529,12 @@ const MinimalPairs = React.memo(function MinimalPairs({
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <button onClick={toggleMode} style={pairsQuizMode ? { ..._vqBtnPrimary(fontSize), background: "#dc2626" } : _vqBtnPrimary(fontSize)}>{pairsQuizMode ? "📋 Browse" : "🎯 Take Quiz"}</button>
         {cardBtn("🔀 Shuffle", shuffle)}
+        {pairsQuizMode && canVaryVoices && (
+          <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-secondary)", cursor: "pointer" }}>
+            <input type="checkbox" checked={varyVoices} onChange={e => { setVaryVoices(e.target.checked); lsSet("pe_pairs_vary_voices", e.target.checked); }} />
+            Vary voices
+          </label>
+        )}
         <span style={{ fontSize: fontSize, color: "var(--color-text-secondary)", marginLeft: "auto" }}>
           {pairIndex + 1} / {poolSize}
           {pairsScore.total > 0 && (
@@ -6593,6 +6611,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
                     <p style={{ fontSize: fontSize, color: "var(--color-text-secondary)", marginBottom: 4 }}>
                       {pair[quizTarget === "a" ? "b" : "a"].word} = {pair[quizTarget === "a" ? "b" : "a"].meaning}
                     </p>
+                    {rotating && <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", margin: "0 0 8px" }}>Voice: {pePairVoiceName(quizVoice)}</p>}
                     {/* Change 6: show what was heard after result */}
                     {heardText !== "" && (
                       <p style={{ fontSize: Math.max(10, fontSize - 3), color: "var(--color-text-tertiary)", margin: "0 0 10px", fontStyle: "italic" }}>
@@ -10139,7 +10158,7 @@ const HELP_SECTIONS = [
   { id: "drills", group: "Reference and drills", title: "Drills and quizzes", body: () => (<>
     <p><b>Cloze</b>: a Portuguese sentence with one word missing; type it from memory. Choose the sources: Phrases and Opposites at every level, plus Idioms and Slang from B1. With an Anthropic key, near misses are graded by AI.</p>
     <p><b>Dictation</b>: a phrase is spoken; type what you hear. It is marked first for exact spelling, then for accents. This trains listening and spelling together. Sources: Phrases, Numbers and Sentences (the Word Order sentences up to your level) at every level, plus Idioms and Colloquial (spoken contractions such as tou and tá, and everyday spoken patterns) from B1.</p>
-    <p><b>Min. Pairs</b>: pairs of words or short phrases that differ by one sound (é and e, falamos and falámos, o olho and eu olho, for example). Press ▶ Ouvir to hear each, ▼ IPA to see the sounds, and 🎯 Take Quiz to test whether you can tell them apart. Filter by the kind of contrast.</p>
+    <p><b>Min. Pairs</b>: pairs of words or short phrases that differ by one sound (é and e, falamos and falámos, o olho and eu olho, for example). Press ▶ Ouvir to hear each, ▼ IPA to see the sounds, and 🎯 Take Quiz to test whether you can tell them apart. Filter by the kind of contrast. With an Azure key and an Azure voice selected, each quiz card is spoken by Raquel, Fernanda or Duarte, so you learn the sound rather than one voice; untick <b>Vary voices</b> to keep your selected voice. The companion photo changes to match whoever is speaking.</p>
     <p><b>Word Order</b>: click the words in the right order to build the sentence, then check it. Filter by clitic pronouns, progressive forms or questions.</p>
     <p><b>List quizzes</b>: ▶ Drill in Cognates, Start Quiz in Chip Carving and 🎯 Take Quiz in Numbers and Opposites test you on that list.</p>
   </>) },
@@ -10626,6 +10645,10 @@ function AppMain() {
   const ttsRateRef = useRef(ttsRate);
   const [voices, setVoices] = useState([]);
   const [selectedVoice, setSelectedVoice] = useState(null);
+  // v4.2.2: Azure voice that spoke last, so the companion face matches who is talking (the Min. Pairs
+  // quiz rotates voices). null = follow the selected voice.
+  const [spokenVoice, setSpokenVoice] = useState(null);
+  useEffect(() => { setSpokenVoice(null); }, [selectedVoice, listTab, activePanel]);
   const [speechLang, setSpeechLang] = useState("pt-PT");
   const speechSupported = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
   const ttsSupported = !!window.speechSynthesis;
@@ -10827,7 +10850,7 @@ function AppMain() {
   const azureSeqRef = useRef(0);        // v3.5.2: bumped per request and on stop; only the latest request may play
   const azureAbortRef = useRef(null);   // v3.5.8: aborts the in-flight Azure fetch when superseded or stopped
 
-  const speakViaAzure = useCallback(async (text, lang = "pt-PT") => {
+  const speakViaAzure = useCallback(async (text, lang = "pt-PT", voiceOverride) => {
     if (!azureKey || !azureRegion || !text) return false;
     const seq = ++azureSeqRef.current;
     azureAbortRef.current?.abort();
@@ -10846,7 +10869,7 @@ function AppMain() {
     try {
       const ratePercent = Math.round((ttsRateRef.current - 1) * 100) + "%";
       const escaped = text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
-      const azureVoiceName = lang.startsWith("en") ? "en-US-JennyNeural" : (selectedVoiceRef.current?.azureVoice || "pt-PT-RaquelNeural");
+      const azureVoiceName = lang.startsWith("en") ? "en-US-JennyNeural" : (voiceOverride || selectedVoiceRef.current?.azureVoice || "pt-PT-RaquelNeural");
       const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang}'><voice name='${azureVoiceName}'><prosody rate='${ratePercent}'><break time='${PE_TTS_LEAD_MS}ms'/>${escaped}</prosody></voice></speak>`;
       const cacheKey = azureVoiceName + "|" + ratePercent + "|" + text; // v3.5.14
       let blob = peTtsCache.get(cacheKey);
@@ -10886,6 +10909,7 @@ function AppMain() {
       // Lip sync: the envelope decodes in parallel; until it arrives the face uses generic chatter.
       peAvatarBus.audio = audio; peAvatarBus.env = null;
       peBuildEnvelope(blob).then(env => { if (peAvatarBus.audio === audio) peAvatarBus.env = env; });
+      setSpokenVoice(azureVoiceName);
       setSpeaking(true);
       const cleanup = () => {
         setSpeaking(false);
@@ -10945,6 +10969,7 @@ function AppMain() {
     utt.onend = () => setSpeaking(false);
     utt.onerror = () => setSpeaking(false);
     utt.onboundary = peAvatarFlap;
+    setSpokenVoice(null);
     window.speechSynthesis.speak(utt);
   }, [ttsSupported]);
 
@@ -11014,12 +11039,12 @@ function AppMain() {
   }, [azureKey, azureRegion, level]);
 
   // Shared TTS helper for list tabs. Routes through Azure if key+region set and lang is pt-PT or en-*.
-  const speakListPT = useCallback(async (text, lang = "pt-PT") => {
+  const speakListPT = useCallback(async (text, lang = "pt-PT", voiceOverride) => {
     if (!text) return;
     if (lang === "pt-PT") text = peTtsText(text); // v3.5.14: slashes, M/F endings and formulas as words
     const isAzureVoice = selectedVoiceRef.current === null || selectedVoiceRef.current?.name?.startsWith("__azure");
     if (azureKey && azureRegion && (lang === "pt-PT" || lang.startsWith("en")) && isAzureVoice) {
-      const ok = await speakViaAzure(lang === "pt-PT" ? peAzureTtsText(text) : text, lang); // v3.5.18: Azure-only spellings
+      const ok = await speakViaAzure(lang === "pt-PT" ? peAzureTtsText(text) : text, lang, voiceOverride); // v3.5.18: Azure-only spellings
       if (ok) return;
     }
     if (!window.speechSynthesis) return;
@@ -11033,6 +11058,7 @@ function AppMain() {
     u.onend   = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     u.onboundary = peAvatarFlap;
+    setSpokenVoice(null);
     window.speechSynthesis.speak(u);
   }, [azureKey, azureRegion, speakViaAzure]);
 
@@ -11572,7 +11598,7 @@ function AppMain() {
   const irreg = IRREGULAR_VERBS.find(v => v.inf === selectedVerb) || SEMI_IRREGULAR_ER_IR_VERBS.find(v => v.inf === selectedVerb);
 
 
-  const companionIsMale = selectedVoice?.name === "__azure_duarte__";
+  const companionIsMale = spokenVoice ? spokenVoice === "pt-PT-DuarteNeural" : selectedVoice?.name === "__azure_duarte__";
 
   // Voice controls, defined once and placed in the voice bar on wider screens and in the
   // More sheet on phones (v4.0.0), so the phone message box fits on one row.
@@ -12759,6 +12785,7 @@ function AppMain() {
               quizResult={quizResult} setQuizResult={setQuizResult}
               pairsScore={pairsScore} setPairsScore={setPairsScore}
               fontSize={fontSize} speakListPT={speakListPT} speechSupported={speechSupported}
+              canVaryVoices={!!(azureKey && azureRegion) && (selectedVoice === null || !!selectedVoice.name?.startsWith("__azure"))}
             />
           )}
           {listTab === "phrases" && (
