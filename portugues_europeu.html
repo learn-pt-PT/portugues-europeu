@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.1.6 -->
+  <!-- version: 4.1.7 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.1.6", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.1.7", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -190,7 +190,7 @@ const MINIMAL_PAIRS = [
   { a: { word: "pico", meaning: "peak" }, b: { word: "bico", meaning: "beak" }, contrast: "consonant-voiced" },
   { a: { word: "fita", meaning: "ribbon / tape" }, b: { word: "frita", meaning: "fried (f)" }, contrast: "cluster" },
   { a: { word: "faca", meaning: "knife" }, b: { word: "vaca", meaning: "cow" }, contrast: "consonant-voiced" },
-  { a: { word: "tia", meaning: "aunt" }, b: { word: "dia", meaning: "day" }, contrast: "consonant-onset" },
+  { a: { word: "tia", meaning: "aunt" }, b: { word: "dia", meaning: "day" }, contrast: "consonant-voiced" },
   { a: { word: "piso", meaning: "floor" }, b: { word: "peso", meaning: "weight" }, contrast: "vowel-quality" },
   { a: { word: "lago", meaning: "lake" }, b: { word: "logo", meaning: "soon" }, contrast: "vowel-quality" },
   { a: { word: "cinto", meaning: "belt" }, b: { word: "tinto", meaning: "red (wine)" }, contrast: "consonant-onset" },
@@ -2320,7 +2320,8 @@ const ONOMA_TIER_COLORS = {
 
 const OnomatopoeiaTab = React.memo(function OnomatopoeiaTab({ fontSize, speakListPT, listFilter }) {
   const tbl = useMemo(() => ({ width: "100%", borderCollapse: "collapse", fontSize }), [fontSize]);
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
+  const [closedHits, toggleHit] = useSearchCollapse(needle);
 
   const [openCats, setOpenCats] = useState(new Set());
   const toggleCat = (id) => setOpenCats(prev => {
@@ -2354,10 +2355,10 @@ const OnomatopoeiaTab = React.memo(function OnomatopoeiaTab({ fontSize, speakLis
       ...cat,
       items: ONOMATOPOEIA.filter(x =>
         x.category === cat.id && (
-          x.pt.toLowerCase().includes(needle) ||
-          x.en.toLowerCase().includes(needle) ||
-          x.example_pt.toLowerCase().includes(needle) ||
-          x.formal_pt.toLowerCase().includes(needle)
+          foldSearch(x.pt).includes(needle) ||
+          foldSearch(x.en).includes(needle) ||
+          foldSearch(x.example_pt).includes(needle) ||
+          foldSearch(x.formal_pt).includes(needle)
         )
       ),
     })).filter(cat => cat.items.length > 0);
@@ -2393,11 +2394,11 @@ const OnomatopoeiaTab = React.memo(function OnomatopoeiaTab({ fontSize, speakLis
       {needle && <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", margin: "0 0 8px", fontStyle: "italic" }}>{totalMatches} match{totalMatches !== 1 ? "es" : ""}</p>}
       {filteredCats.length === 0 && needle && <p style={{ fontSize, color: "var(--color-text-tertiary)", fontStyle: "italic" }}>No matches.</p>}
       {filteredCats.map((cat) => {
-        const isOpen = needle ? true : openCats.has(cat.id);
+        const isOpen = needle ? !closedHits.has(cat.id) : openCats.has(cat.id);
         return (
           <div key={cat.id} style={{ marginBottom: 10, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button
-              onClick={() => toggleCat(cat.id)}
+            <button aria-expanded={isOpen}
+              onClick={() => needle ? toggleHit(cat.id) : toggleCat(cat.id)}
               style={{ width: "100%", textAlign: "left", background: "var(--color-background-secondary)", border: "none", cursor: "pointer", padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <span>
                 <span style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 700, color: "var(--color-text-primary)" }}>{cat.label}</span>
@@ -3122,7 +3123,7 @@ function buildSystemPrompt(level, correctionMode, topics, verbOfSession, focusId
     : "";
   const levelDesc = {
     // v4.1.0: tense ranges follow the Referencial Camões PLE (Instituto Camões) grammar inventory.
-    "A1": "complete beginner (A1). Use very short, simple sentences and basic everyday vocabulary. Use the present tense, estar a + infinitive and ir + infinitive for the future; avoid other tenses.",
+    "A1": "complete beginner (A1). Use very short, simple sentences and basic everyday vocabulary. Use the present tense, estar a + infinitive and ir + infinitive for the future, and the common social imperatives (olha, desculpe, diga, espere); avoid other tenses.",
     "A2": "elementary learner (A2). Use simple sentences and common vocabulary. Besides the present, you may use the pretérito perfeito simples, the imperfeito (including polite 'queria'), and the affirmative and negative imperative. Avoid the future and conditional tenses and the subjunctive.",
     "B1": "intermediate learner (B1). Use natural sentences and varied vocabulary. You may also use the pretérito perfeito composto, the simple future, the conditional, the present subjunctive (after talvez, espero que, é preciso que and similar) and the personal infinitive. Use the imperfect and future subjunctive only in very common phrases.",
     "B2": "upper-intermediate learner (B2). Respond in natural, colloquial European Portuguese using the full range of common tenses, including the imperfect and future subjunctive, hypothetical conditional sentences, contracted pronouns (mo, lho) and the se-passive. No English unless the user asks.",
@@ -3404,21 +3405,28 @@ function peApiErrText(status, body) {
   return message ? `Something went wrong: ${message}` : `Something went wrong (HTTP ${status}). Try again.`;
 }
 // One-shot, non-streaming request to TOOLS_MODEL with a single user prompt. Returns the fetch Response.
-// The timer is not cleared when the headers arrive, so it also covers reading the body (resp.json());
-// firing after the body has been read does nothing.
+// The timer is not cleared when the headers arrive, so it also covers reading the body (resp.json()).
+// v4.1.7 (P4-011): it and the abort listener are released once the body is read, or on failure.
 function callToolsModel(apiKey, prompt, maxTokens, signal) {
   const ctl = new AbortController();
-  setTimeout(() => ctl.abort(new DOMException(PE_TOOLS_TIMEOUT_TEXT, "TimeoutError")), PE_TOOLS_TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(new DOMException(PE_TOOLS_TIMEOUT_TEXT, "TimeoutError")), PE_TOOLS_TIMEOUT_MS);
+  const onAbort = () => ctl.abort(signal.reason);
   if (signal) {
-    if (signal.aborted) ctl.abort(signal.reason);
-    else signal.addEventListener("abort", () => ctl.abort(signal.reason), { once: true });
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
   }
+  const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); };
   return fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: anthropicHeaders(apiKey),
     signal: ctl.signal,
     body: JSON.stringify({ model: TOOLS_MODEL, max_tokens: maxTokens, ...TOOLS_OPTS, messages: [{ role: "user", content: prompt }] }),
-  });
+  }).then(resp => {
+    if (!resp.ok) { done(); return resp; } // callers do not read an error body
+    const readJson = resp.json.bind(resp);
+    resp.json = () => readJson().finally(done);
+    return resp;
+  }, err => { done(); throw err; });
 }
 // Text of the first text block of a Messages API response, or "".
 function firstText(data) { return data?.content?.find(b => b.type === "text")?.text || ""; }
@@ -3430,6 +3438,13 @@ function conjCacheInsert(cache, verb, entry) {
 }
 
 function ls(key, fallback) { try { const v = localStorage.getItem(key); return v !== null ? JSON.parse(v) : fallback; } catch { return fallback; } }
+// v4.1.7 (P4-010): saved settings of the wrong type or value fall back to the default.
+function lsText(key) { const v = ls(key, ""); return typeof v === "string" ? v : ""; }
+function lsBool(key, fallback) { const v = ls(key, fallback); return v === true || v === "true" ? true : v === false || v === "false" ? false : fallback; }
+function lsNum(key, min, max, fallback) { const v = ls(key, fallback); return typeof v === "number" && v >= min && v <= max ? v : fallback; }
+function lsOneOf(key, allowed, fallback) { const v = ls(key, fallback); return allowed.includes(v) ? v : fallback; }
+function lsTextList(v) { return Array.isArray(v) ? v.filter(x => typeof x === "string") : []; }
+
 // lsSet error callback: populated by App component on mount so the storage-full
 // warning is rendered as a React element rather than raw DOM manipulation (C-12).
 // Falls back to console.warn only if the callback has not yet been registered.
@@ -3899,7 +3914,7 @@ const WORD_ORDER_ITEMS = [
   { tokens:["não","perceber","continuo","a"], correct:"Continuo a não perceber.", en:"I still don't understand.", focus:"progressive", level:"B1", rule:"'Continuar a' + infinitive with 'não' before the infinitive: 'continuo a não perceber'." },
   { tokens:["interromper","sempre","me","estás","a"], correct:"Estás sempre a interromper-me.", alts:["Estás-me sempre a interromper."], en:"You're always interrupting me.", focus:"progressive", level:"B1", rule:"'Estar sempre a' = to keep doing (often annoyed). The clitic attaches to the infinitive or climbs in speech: 'Estás-me sempre a interromper'." },
   { tokens:["trabalhar","estar","no","vão","sábado","a"], correct:"Vão estar a trabalhar no sábado.", alts:["No sábado vão estar a trabalhar."], en:"They'll be working on Saturday.", focus:"progressive", level:"B1", rule:"Future progressive with 'ir' + 'estar a' + infinitive. 'No sábado' may open the sentence." },
-  { tokens:["andava","pensar","nisso","a","há","semanas"], correct:"Andava a pensar nisso há semanas.", en:"I'd been thinking about it for weeks.", focus:"progressive", level:"B1", rule:"Imperfect 'andava a' + 'há' + time = had been doing for a period. 'Em + isso' contracts to 'nisso'." },
+  { tokens:["andava","pensar","nisso","a","há","semanas"], correct:"Andava a pensar nisso há semanas.", en:"I'd been thinking about it for weeks.", focus:"progressive", level:"B1", rule:"Imperfect 'andava a' + 'há' + time = had been doing for a period. 'Há semanas' is normal speech; formal writing prefers 'havia semanas' in a past frame. 'Em + isso' contracts to 'nisso'." },
   { tokens:["rir","sem","a","pus","me","querer"], correct:"Pus-me a rir sem querer.", en:"I burst out laughing without meaning to.", focus:"progressive", level:"B2", rule:"'Pôr-se a' + infinitive = to start doing (suddenly); enclisis on the preterite ('pus-me')." },
   { tokens:["chegavas","não","ver","a","que","estava"], correct:"Estava a ver que não chegavas.", en:"I was starting to think you'd never get here.", focus:"progressive", level:"B2", rule:"Idiom 'estava a ver que...' = I was beginning to think that..., followed by the imperfect." },
   { tokens:["a","estado","trabalhar","muito","tenho"], correct:"Tenho estado a trabalhar muito.", en:"I've been working a lot.", focus:"progressive", level:"B1", rule:"'Ter estado a' + infinitive = present perfect continuous: an activity repeated up to now." },
@@ -4275,10 +4290,6 @@ const WordOrderTab = React.memo(function WordOrderTab({ level, speakListPT, onCo
 
   const handleCheck = () => {
     if (built.length !== currentItem.tokens.length) return;
-    const attempt = built.map(b => b.token).join(" ") + (currentItem.correct.endsWith("?") || currentItem.correct.endsWith(".") || currentItem.correct.endsWith("!") ? "" : "");
-    // Build the attempt sentence; correct has terminal punctuation baked in
-    // Compare by joining built tokens + appending last char of correct if it's punctuation
-    const lastChar = currentItem.correct.slice(-1);
     const builtStr = built.map(b => b.token).join(" ");
     // The correct string may have punctuation as part of a token (e.g. "faz?") or separate
     // Normalise: strip terminal punctuation from both sides for comparison
@@ -4334,13 +4345,13 @@ const WordOrderTab = React.memo(function WordOrderTab({ level, speakListPT, onCo
       <div style={{ padding: 16 }}>
         <p style={{ fontWeight: 700, fontSize: Math.max(15, fontSize + 2), marginBottom: 12, color: "var(--color-text-primary)" }}>Session complete</p>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
-          <div style={{ padding: "10px 18px", borderRadius: 10, background: "#d1fae5", color: "#065f46", fontWeight: 600 }}>
+          <div style={{ padding: "10px 18px", borderRadius: 10, background: "var(--color-background-success)", color: "var(--color-text-success)", fontWeight: 600 }}>
             ✓ First try: {finalScore.firstTry} / {total}
           </div>
-          <div style={{ padding: "10px 18px", borderRadius: 10, background: "#fef3c7", color: "#92400e", fontWeight: 600 }}>
+          <div style={{ padding: "10px 18px", borderRadius: 10, background: "var(--color-background-warning)", color: "var(--color-text-warning)", fontWeight: 600 }}>
             ↻ After retry: {finalScore.retry} / {total}
           </div>
-          <div style={{ padding: "10px 18px", borderRadius: 10, background: "#fee2e2", color: "#991b1b", fontWeight: 600 }}>
+          <div style={{ padding: "10px 18px", borderRadius: 10, background: "var(--color-background-danger)", color: "var(--color-text-danger)", fontWeight: 600 }}>
             ✗ Missed: {finalScore.missed} / {total}
           </div>
         </div>
@@ -4395,7 +4406,7 @@ const WordOrderTab = React.memo(function WordOrderTab({ level, speakListPT, onCo
           {/* Built sentence area */}
           <div style={{ minHeight: 54, padding: 8, borderRadius: 10, border: "1.5px solid",
             borderColor: checked ? (correct ? "#10b981" : "#ef4444") : "var(--color-border-tertiary)",
-            background: checked ? (correct ? "#f0fdf4" : "#fef2f2") : "var(--color-background-secondary)",
+            background: checked ? (correct ? "var(--color-tone-green-bg)" : "var(--color-tone-red-bg)") : "var(--color-background-secondary)",
             marginBottom: 10, display: "flex", flexWrap: "wrap", alignItems: "flex-start" }}>
             {built.map(b => (
               <span key={b.poolId} style={chipStyle(
@@ -4409,7 +4420,7 @@ const WordOrderTab = React.memo(function WordOrderTab({ level, speakListPT, onCo
           {/* Feedback */}
           {checked && (
             <div style={{ marginBottom: 10 }}>
-              <p style={{ fontWeight: 700, color: correct ? "#065f46" : "#991b1b", margin: "0 0 4px" }}>
+              <p style={{ fontWeight: 700, color: correct ? "var(--color-text-success)" : "var(--color-text-danger)", margin: "0 0 4px" }}>
                 {correct ? "✓ Correto!" : "✗ Incorreto"}
               </p>
               {!correct && (
@@ -4634,8 +4645,8 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
     background: "var(--color-background-primary)", color: "var(--color-text-primary)",
     fontFamily: "var(--font-sans)", outline: "none", boxSizing: "border-box",
   };
-  const resultColor = scoreResult === "correct" ? "var(--color-text-success)" : scoreResult === "partial" ? "#b45309" : "var(--color-text-danger)";
-  const resultBg   = scoreResult === "correct" ? "var(--color-background-success)" : scoreResult === "partial" ? "#fef3c7" : "var(--color-background-danger)";
+  const resultColor = scoreResult === "correct" ? "var(--color-text-success)" : scoreResult === "partial" ? "var(--color-tone-amber-text)" : "var(--color-text-danger)";
+  const resultBg   = scoreResult === "correct" ? "var(--color-background-success)" : scoreResult === "partial" ? "var(--color-background-warning)" : "var(--color-background-danger)";
 
   // ── SETUP PHASE ──
   if (phase === "setup") {
@@ -4685,7 +4696,7 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8 }}>
           {[
             { label: "Correct", val: sessionStats.correct, color: "var(--color-text-success)", bg: "var(--color-background-success)" },
-            { label: "Accents", val: sessionStats.partial, color: "#b45309", bg: "#fef3c7" },
+            { label: "Accents", val: sessionStats.partial, color: "var(--color-tone-amber-text)", bg: "var(--color-background-warning)" },
             { label: "Missed", val: sessionStats.missed, color: "var(--color-text-danger)", bg: "var(--color-background-danger)" },
           ].map(({ label, val, color, bg }) => (
             <div key={label} style={{ background: bg, borderRadius: "var(--border-radius-md)", padding: "10px 8px", textAlign: "center" }}>
@@ -4726,7 +4737,7 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
         <span style={{ fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", fontVariantNumeric: "tabular-nums" }}>{progressLabel}</span>
         <div style={{ display: "flex", gap: 6 }}>
           <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "var(--color-background-success)", color: "var(--color-text-success)", fontWeight: 700 }}>{sessionStats.correct}</span>
-          <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "#fef3c7", color: "#b45309", fontWeight: 700 }}>{sessionStats.partial}</span>
+          <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "var(--color-background-warning)", color: "var(--color-tone-amber-text)", fontWeight: 700 }}>{sessionStats.partial}</span>
           <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "var(--color-background-danger)", color: "var(--color-text-danger)", fontWeight: 700 }}>{sessionStats.missed}</span>
           <button style={{ ...btn(false, true), fontSize: Math.max(11, fontSize - 3), padding: "2px 8px" }} onClick={endSession}>End session</button>
         </div>
@@ -4788,7 +4799,7 @@ const DictationQuizTab = React.memo(function DictationQuizTab({ level, speakList
               {/* For partial, highlight chars that differ by diacritics */}
               {scoreResult === "partial" && diffHighlight
                 ? diffHighlight.map((ch, i) => (
-                    <span key={i} style={ch.wrong ? { color: "#b45309", fontWeight: 700, textDecoration: "underline dotted" } : {}}>
+                    <span key={i} style={ch.wrong ? { color: "var(--color-tone-amber-text)", fontWeight: 700, textDecoration: "underline dotted" } : {}}>
                       {ch.char}
                     </span>
                   ))
@@ -4971,6 +4982,19 @@ const QUIZ_TENSES_BY_LEVEL = { "A1": _QT_A1, "A2": _QT_A2, "B1": _QT_B1, "B2": _
 const QUIZ_PRONOUNS = ["eu", "tu", "ele/ela", "nós", "vocês", "eles/elas"];
 
 // Strip diacritics for lenient retry matching
+// v4.1.7 (F11): while a search is on, matching sections start open and their headers can still close them.
+function useSearchCollapse(needle) {
+  const [closed, setClosed] = React.useState(() => new Set());
+  React.useEffect(() => { setClosed(new Set()); }, [needle]);
+  const toggle = React.useCallback(key => setClosed(prev => { const next = new Set(prev); next.has(key) ? next.delete(key) : next.add(key); return next; }), []);
+  return [closed, toggle];
+}
+
+// v4.1.7 (F4): list and dropdown searches ignore accents and case.
+function foldSearch(str) {
+  return stripDiacritics(String(str || "")).toLowerCase();
+}
+
 function stripDiacritics(str) {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
@@ -5060,7 +5084,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
   // Stores the in-flight Promise in prefetchPromiseRef so startSession can await it
   // instead of launching a duplicate request.
   useEffect(() => {
-    if (!quizVerb) { prefetchPromiseRef.current = null; return; }
+    if (!quizVerb || !apiKey) { prefetchPromiseRef.current = null; return; }
     if (conjCache.current[quizVerb]) { prefetchPromiseRef.current = null; return; } // already cached
     let cancelled = false;
     const prefetchController = new AbortController(); // v3.5.7 P3-004: abort (and stop billing) when the verb changes
@@ -5084,7 +5108,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
       if (prefetchPromiseRef.current === promise) prefetchPromiseRef.current = null;
     });
     return () => { cancelled = true; prefetchController.abort(); };
-  }, [quizVerb]);
+  }, [quizVerb, apiKey]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -5226,8 +5250,8 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
     if (!trimmed) return;
 
     if (attempt === 0) {
-      // First attempt: exact match required (diacritics matter)
-      if (trimmed === item.form) {
+      // First attempt: diacritics matter, capitals do not (v4.1.7)
+      if (trimmed.toLocaleLowerCase("pt-PT") === item.form.toLocaleLowerCase("pt-PT")) {
         // Correct on first attempt
         speakListPT(item.form, "pt-PT");
         const newResult = { item, status: "correct" };
@@ -5311,11 +5335,11 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
   }
 
   const filteredDrop = useMemo(() => {
-    const q = quizDropSearch.toLowerCase();
+    const q = foldSearch(quizDropSearch);
     if (!q) return ALL_VERB_INFS_SORTED;
     return ALL_VERB_INFS_SORTED.filter(v => {
       const en = ALL_VERBS_MAP.get(v) || "";
-      return v.includes(q) || en.toLowerCase().includes(q);
+      return foldSearch(v).includes(q) || foldSearch(en).includes(q);
     });
   }, [quizDropSearch]);
 
@@ -5403,10 +5427,10 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
           {feedback === null || feedback.status === "wrong_first" ? (
             <>
               {feedback?.status === "wrong_first" && (
-                <div style={{ marginBottom: 10, padding: "8px 12px", borderRadius: "var(--border-radius-sm)", background: "#fef3c7", border: "1px solid #fcd34d" }}>
-                  <p style={{ fontSize: Math.max(12, fontSize - 2), color: "#92400e", margin: "0 0 2px", fontWeight: 600 }}>Not quite. Correct form:</p>
-                  <p style={{ fontSize: Math.max(14, fontSize), fontWeight: 700, color: "#92400e", margin: 0, fontFamily: "var(--font-mono)" }}>{feedback.correct}</p>
-                  <p style={{ fontSize: Math.max(11, fontSize - 3), color: "#92400e", margin: "4px 0 0", fontStyle: "italic" }}>Diacritics optional on retry.</p>
+                <div style={{ marginBottom: 10, padding: "8px 12px", borderRadius: "var(--border-radius-sm)", background: "var(--color-background-warning)", border: "1px solid var(--color-border-warning)" }}>
+                  <p style={{ fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-warning)", margin: "0 0 2px", fontWeight: 600 }}>Not quite. Correct form:</p>
+                  <p style={{ fontSize: Math.max(14, fontSize), fontWeight: 700, color: "var(--color-text-warning)", margin: 0, fontFamily: "var(--font-mono)" }}>{feedback.correct}</p>
+                  <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-warning)", margin: "4px 0 0", fontStyle: "italic" }}>Diacritics optional on retry.</p>
                 </div>
               )}
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -5426,7 +5450,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
           ) : (
             <div>
               {/* Post-answer feedback */}
-              <div style={{ marginBottom: 12, padding: "10px 14px", borderRadius: "var(--border-radius-sm)", background: feedback.status === "correct" ? "#dcfce7" : feedback.status === "helpknown" ? "#fef3c7" : "#fee2e2", border: `1px solid ${feedback.status === "correct" ? "#86efac" : feedback.status === "helpknown" ? "#fcd34d" : "#fca5a5"}` }}>
+              <div style={{ marginBottom: 12, padding: "10px 14px", borderRadius: "var(--border-radius-sm)", background: feedback.status === "correct" ? "var(--color-background-success)" : feedback.status === "helpknown" ? "var(--color-background-warning)" : "var(--color-background-danger)", border: `1px solid ${feedback.status === "correct" ? "#86efac" : feedback.status === "helpknown" ? "var(--color-border-warning)" : "var(--color-tone-red-border)"}` }}>
                 <p style={{ fontSize: Math.max(12, fontSize - 1), fontWeight: 700, color: feedbackColor, margin: "0 0 2px" }}>
                   {feedback.status === "correct" ? "✓ Correct" : feedback.status === "helpknown" ? "⚡ Known with help" : "✗ Missed"}
                 </p>
@@ -5480,7 +5504,7 @@ const VerbQuizTab = React.memo(function VerbQuizTab({
           {/* Filterable dropdown */}
           <div ref={quizDropRef} style={{ position: "relative" }}>
             <button
-              onClick={() => { setQuizDropOpen(o => !o); setQuizDropSearch(""); }}
+              aria-expanded={quizDropOpen} onClick={() => { setQuizDropOpen(o => !o); setQuizDropSearch(""); }}
               style={{ fontSize, fontWeight: 700, padding: "5px 12px", borderRadius: "var(--border-radius-md)", border: "1px solid var(--color-accent-blue)", background: "var(--color-background-primary)", color: quizVerb ? "var(--color-accent-blue)" : "var(--color-text-tertiary)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, minWidth: 180 }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {quizVerb ? `${quizVerb}${quizVerbEn ? " — " + quizVerbEn : ""}` : "Choose a verb…"}
@@ -5659,8 +5683,9 @@ const OPPOSITES_CATEGORIES = Object.keys(OPPOSITES_BY_CATEGORY).sort();
 const OppositesTab = React.memo(function OppositesTab({ fontSize, speakListPT, onStartQuiz, showCommonFirst, listFilter }) {
   // v4.1.5 (F1): the filter bar was shown on this tab but never applied. Matches either word,
   // its English, the disambiguation note or the example sentence; matching categories open.
-  const needle = (listFilter || "").toLowerCase();
-  const matchesPair = (p) => [p.a.pt, p.a.en, p.b.pt, p.b.en, p.disambig, p.sentence].some(s => s && s.toLowerCase().includes(needle));
+  const needle = foldSearch(listFilter);
+  const [closedHits, toggleHit] = useSearchCollapse(needle);
+  const matchesPair = (p) => [p.a.pt, p.a.en, p.b.pt, p.b.en, p.disambig, p.sentence].some(s => s && foldSearch(s).includes(needle));
   const [openCats, setOpenCats] = React.useState(new Set());
   const toggleCat = (cat) => setOpenCats(prev => {
     const next = new Set(prev);
@@ -5707,16 +5732,14 @@ const OppositesTab = React.memo(function OppositesTab({ fontSize, speakListPT, o
       {OPPOSITES_CATEGORIES.map(cat => {
         const pairs = sortByFreq(needle ? OPPOSITES_BY_CATEGORY[cat].filter(matchesPair) : OPPOSITES_BY_CATEGORY[cat]);
         if (needle && pairs.length === 0) return null;
-        const isOpen = needle ? true : openCats.has(cat);
-        const [ptLabel, enLabel] = cat.split(" / ");
+        const isOpen = needle ? !closedHits.has(cat) : openCats.has(cat);
         return (
           <div key={cat} style={{ marginBottom: 6, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
             {/* category header */}
             <button
-              onClick={() => toggleCat(cat)}
+              aria-expanded={isOpen} onClick={() => needle ? toggleHit(cat) : toggleCat(cat)}
               style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "var(--color-background-secondary)", border: "none", cursor: "pointer", textAlign: "left" }}>
-              <span style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: 600, color: "var(--color-text-primary)", flex: 1 }}>{ptLabel}</span>
-              <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", fontStyle: "italic" }}>{enLabel}</span>
+              <span style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: 600, color: "var(--color-text-primary)", flex: 1 }}>{cat}</span>
               <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)" }}>{pairs.length} pair{pairs.length !== 1 ? "s" : ""}</span>
               <span style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-secondary)", marginLeft: 4 }}>{isOpen ? "▲" : "▼"}</span>
             </button>
@@ -5935,7 +5958,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
 
       {/* category label */}
       <div style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", fontStyle: "italic" }}>
-        {item.pair.category.split(" / ")[1]}
+        {item.pair.category}
       </div>
 
       {/* prompt card */}
@@ -6047,7 +6070,7 @@ const IpaWordCard = React.memo(function IpaWordCard({ side, pair, fontSize, spea
       {hint && (
         <div style={{ marginTop: 8 }}>
           <button
-            onClick={() => setIpaOpen(o => !o)}
+            aria-expanded={ipaOpen} onClick={() => setIpaOpen(o => !o)}
             style={{ fontSize: Math.max(11, fontSize - 4), padding: "2px 8px", borderRadius: 4, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-primary)", color: "var(--color-text-tertiary)", cursor: "pointer", fontFamily: "var(--font-mono)" }}>
             {ipaOpen ? "▲ IPA" : "▼ IPA"}
           </button>
@@ -6390,13 +6413,14 @@ const CultureNotesAccordion = React.memo(function CultureNotesAccordion({ fontSi
     return { ...prev, [key]: !prev[key] };
   });
 
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
+  const [closedHits, toggleHit] = useSearchCollapse(needle);
 
   const visibleNotes = CULTURE_NOTES.reduce((acc, cn, si) => {
     if (!needle) { acc.push({ cn, si, matchedItems: cn.items.map((item, ii) => ({ item, ii })) }); return acc; }
-    const sectionMatch = cn.section.toLowerCase().includes(needle);
+    const sectionMatch = foldSearch(cn.section).includes(needle);
     const matchedItems = cn.items.map((item, ii) => ({ item, ii })).filter(({ item }) =>
-      item.title.toLowerCase().includes(needle) || item.body.toLowerCase().includes(needle)
+      foldSearch(item.title).includes(needle) || foldSearch(item.body).includes(needle)
     );
     if (sectionMatch || matchedItems.length > 0) {
       acc.push({ cn, si, matchedItems: sectionMatch ? cn.items.map((item, ii) => ({ item, ii })) : matchedItems });
@@ -6407,10 +6431,10 @@ const CultureNotesAccordion = React.memo(function CultureNotesAccordion({ fontSi
   return (
     <div>
       {visibleNotes.map(({ cn, si, matchedItems }) => {
-        const isSecOpen = needle ? true : openSection === si;
+        const isSecOpen = needle ? !closedHits.has(`s${si}`) : openSection === si;
         return (
           <div key={si} style={{ marginBottom: 8, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button onClick={() => toggleSection(si)} aria-expanded={isSecOpen}
+            <button onClick={() => needle ? toggleHit(`s${si}`) : toggleSection(si)} aria-expanded={isSecOpen}
               style={{ width: "100%", textAlign: "left", background: "var(--color-background-secondary)", border: "none", cursor: "pointer", padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <span style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 600, color: "var(--color-text-primary)" }}>{cn.section}</span>
               <span style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", flexShrink: 0 }}>{isSecOpen ? "▲" : "▼"}</span>
@@ -6418,10 +6442,10 @@ const CultureNotesAccordion = React.memo(function CultureNotesAccordion({ fontSi
             {isSecOpen && (
               <div style={{ padding: "8px 12px 12px" }}>
                 {matchedItems.map(({ item, ii }) => {
-                  const isItemOpen = needle ? true : !!openItem[`${si}-${ii}`];
+                  const isItemOpen = needle ? !closedHits.has(`i${si}-${ii}`) : !!openItem[`${si}-${ii}`];
                   return (
                     <div key={ii} style={{ marginBottom: 6, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-sm)", overflow: "hidden" }}>
-                      <button onClick={() => toggleItem(si, ii)} aria-expanded={isItemOpen}
+                      <button onClick={() => needle ? toggleHit(`i${si}-${ii}`) : toggleItem(si, ii)} aria-expanded={isItemOpen}
                         style={{ width: "100%", textAlign: "left", background: "var(--color-background-tertiary)", border: "none", cursor: "pointer", padding: "6px 10px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <span style={{ fontSize: Math.max(12, fontSize - 1), fontWeight: 600, color: "var(--color-text-primary)" }}>{item.title}</span>
                         <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", flexShrink: 0 }}>{isItemOpen ? "▲" : "▼"}</span>
@@ -6444,84 +6468,6 @@ const CultureNotesAccordion = React.memo(function CultureNotesAccordion({ fontSi
 });
 
 // ── Grammar Sections Accordion ──────────────────────────────────────────────
-const GrammarSectionsAccordion = React.memo(function GrammarSectionsAccordion({ fontSize, speakListPT }) {
-  const [openSection, setOpenSection] = useState(null);
-  const [openRule, setOpenRule] = useState({});
-
-  const toggleSection = (i) => setOpenSection(prev => prev === i ? null : i);
-  const toggleRule = (si, ri) => setOpenRule(prev => {
-    const key = `${si}-${ri}`;
-    return { ...prev, [key]: !prev[key] };
-  });
-
-  const sectionHeaderStyle = {
-    width: "100%", textAlign: "left", background: "var(--color-background-secondary)",
-    border: "none", cursor: "pointer", padding: "8px 12px",
-    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
-  };
-  const ruleHeaderStyle = {
-    width: "100%", textAlign: "left", background: "var(--color-background-tertiary)",
-    border: "none", cursor: "pointer", padding: "6px 10px",
-    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
-  };
-
-  return (
-    <div style={{ marginTop: 16 }}>
-      <p style={{ fontSize: Math.max(11, fontSize - 2), fontWeight: 700, color: "var(--color-accent-teal)", letterSpacing: "0.12em", textTransform: "uppercase", margin: "0 0 8px" }}>
-        EP Grammar Reference
-      </p>
-      {GRAMMAR_SECTIONS.map((sec, si) => (
-        <div key={si} style={{ marginBottom: 8, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-          <button onClick={() => toggleSection(si)} aria-expanded={openSection === si} style={sectionHeaderStyle}>
-            <span style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 600, color: "var(--color-text-primary)" }}>{sec.title}</span>
-            <span style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", flexShrink: 0 }}>{openSection === si ? "▲" : "▼"}</span>
-          </button>
-          {openSection === si && (
-            <div style={{ padding: "8px 12px 12px" }}>
-              {sec.intro && (
-                <p style={{ fontSize: Math.max(12, fontSize - 1), color: "var(--color-text-secondary)", margin: "0 0 10px", lineHeight: 1.6 }}>{sec.intro}</p>
-              )}
-              {sec.rules.map((rule, ri) => (
-                <div key={ri} style={{ marginBottom: 6, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-sm)", overflow: "hidden" }}>
-                  <button onClick={() => toggleRule(si, ri)} aria-expanded={!!openRule[`${si}-${ri}`]} style={ruleHeaderStyle}>
-                    <span style={{ fontSize: Math.max(12, fontSize - 1), fontWeight: 600, color: "var(--color-text-primary)" }}>{rule.label}</span>
-                    <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", flexShrink: 0 }}>{openRule[`${si}-${ri}`] ? "▲" : "▼"}</span>
-                  </button>
-                  {openRule[`${si}-${ri}`] && (
-                    <div style={{ padding: "6px 10px 10px", background: "var(--color-background-primary)" }}>
-                      {rule.explanation && (
-                        <p style={{ fontSize: Math.max(12, fontSize - 1), color: "var(--color-text-secondary)", margin: "0 0 8px", lineHeight: 1.55 }}>{rule.explanation}</p>
-                      )}
-                      {rule.examples.map((ex, ei) => (
-                        <div key={ei} style={{ marginBottom: 8, paddingBottom: 8, borderBottom: ei < rule.examples.length - 1 ? "0.5px solid var(--color-border-tertiary)" : "none" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <p style={{ fontFamily: "var(--font-mono)", fontSize: Math.max(13, fontSize), fontWeight: 700, color: "var(--color-text-info)", margin: 0 }}>{ex.pt}</p>
-                            {speakListPT && (
-                              <button
-                                onClick={() => speakListPT(ex.pt.replace(/ \((?![^)]*=)[^)]*\)$/, ""))}
-                                aria-label={`Speak: ${ex.pt}`}
-                                style={{ background: "none", border: "none", cursor: "pointer", fontSize: Math.max(13, fontSize - 1), padding: "0 2px", color: "var(--color-text-tertiary)", flexShrink: 0 }}
-                              >🔊</button>
-                            )}
-                          </div>
-                          <p style={{ fontSize: Math.max(11, fontSize - 1), color: "var(--color-text-secondary)", margin: "2px 0 0" }}>{ex.en}</p>
-                          {ex.note ? (
-                            <p style={{ fontSize: Math.max(10, fontSize - 2), color: "var(--color-text-tertiary)", margin: "2px 0 0", fontStyle: "italic" }}>{ex.note}</p>
-                          ) : null}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-});
-
 const GrammarListTab = React.memo(function GrammarListTab({ fontSize, speakListPT, onPractice }) {
   const [openTopics, setOpenTopics] = useState(new Set());
   const [openNestedSecs, setOpenNestedSecs] = useState(new Set());
@@ -6678,12 +6624,13 @@ const MediaTab = React.memo(function MediaTab({ fontSize, mediaOpenSection, setM
     color: "var(--color-accent-blue-chat)", textDecoration: "none", fontSize: Math.max(13, fontSize - 1), lineHeight: 1.7, display: "block",
   }), [fontSize]);
 
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
+  const [closedHits, toggleHit] = useSearchCollapse(needle);
   const visibleSections = MEDIA_SECTIONS_SORTED.reduce((acc, sec) => {
     if (!needle) { acc.push({ sec, sortedLinks: sec.links ? [...sec.links].sort((a, b) => a.label.localeCompare(b.label)) : null, sortedSubgroups: sec.subgroups ? sec.subgroups.map(sg => ({ ...sg, links: [...sg.links].sort((a, b) => a.label.localeCompare(b.label)) })) : null }); return acc; }
-    const filteredLinks = sec.links ? sec.links.filter(lk => lk.label.toLowerCase().includes(needle)).sort((a, b) => a.label.localeCompare(b.label)) : null;
-    const filteredSubgroups = sec.subgroups ? sec.subgroups.map(sg => ({ ...sg, links: sg.links.filter(lk => lk.label.toLowerCase().includes(needle)).sort((a, b) => a.label.localeCompare(b.label)) })).filter(sg => sg.links.length > 0) : null;
-    const headerMatch = sec.en.toLowerCase().includes(needle) || (sec.pt && sec.pt.toLowerCase().includes(needle));
+    const filteredLinks = sec.links ? sec.links.filter(lk => foldSearch(lk.label).includes(needle)).sort((a, b) => a.label.localeCompare(b.label)) : null;
+    const filteredSubgroups = sec.subgroups ? sec.subgroups.map(sg => ({ ...sg, links: sg.links.filter(lk => foldSearch(lk.label).includes(needle)).sort((a, b) => a.label.localeCompare(b.label)) })).filter(sg => sg.links.length > 0) : null;
+    const headerMatch = foldSearch(sec.en).includes(needle) || (sec.pt && foldSearch(sec.pt).includes(needle));
     if (headerMatch) {
       acc.push({ sec, sortedLinks: sec.links ? [...sec.links].sort((a, b) => a.label.localeCompare(b.label)) : null, sortedSubgroups: sec.subgroups ? sec.subgroups.map(sg => ({ ...sg, links: [...sg.links].sort((a, b) => a.label.localeCompare(b.label)) })) : null });
     } else if ((filteredLinks && filteredLinks.length > 0) || (filteredSubgroups && filteredSubgroups.length > 0)) {
@@ -6700,11 +6647,13 @@ const MediaTab = React.memo(function MediaTab({ fontSize, mediaOpenSection, setM
           <button onClick={onCollapseAllMedia} style={{ fontSize: Math.max(11, fontSize - 4), padding: "3px 8px", borderRadius: 4, border: "1px solid var(--color-border-tertiary)", background: "transparent", color: "var(--color-text-secondary)", cursor: "pointer" }}>Collapse all</button>
         </div>
       )}
+      {needle && visibleSections.length === 0 && <p style={{ fontSize, color: "var(--color-text-tertiary)", fontStyle: "italic" }}>No matches.</p>}
       {visibleSections.map(({ sec, sortedLinks, sortedSubgroups }) => {
-        const isOpen = needle ? true : mediaOpenSection.has(sec.id);
+        const isOpen = needle ? !closedHits.has(sec.id) : mediaOpenSection.has(sec.id);
         return (
           <div key={sec.id} ref={el => mediaSectionRefs.current[sec.id] = el} style={{ marginBottom: 10, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button onClick={() => {
+            <button aria-expanded={isOpen} onClick={() => {
+                if (needle) { toggleHit(sec.id); return; }
                 setMediaOpenSection(prev => { const next = new Set(prev); next.has(sec.id) ? next.delete(sec.id) : next.add(sec.id); return next; });
               }}
               style={{ width: "100%", textAlign: "left", background: "var(--color-background-secondary)", border: "none", cursor: "pointer", padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -6761,7 +6710,7 @@ const PhrasesTab = React.memo(function PhrasesTab({ fontSize, speakListPT, listF
   const tbl = useMemo(() => ({ width: "100%", borderCollapse: "collapse", fontSize }), [fontSize]);
   const tdL = useMemo(() => ({ fontFamily: "var(--font-mono)", color: "var(--color-text-info)", padding: "3px 8px 3px 0", verticalAlign: "top", width: "42%", fontSize }), [fontSize]);
   const tdR = useMemo(() => ({ color: "var(--color-text-secondary)", padding: "3px 0", verticalAlign: "top", fontSize }), [fontSize]);
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
   const [openPhrSections, setOpenPhrSections] = useState(new Set());
   const togglePhrSec = (name) => setOpenPhrSections(prev => {
     const next = new Set(prev); next.has(name) ? next.delete(name) : next.add(name); return next;
@@ -6775,7 +6724,7 @@ const PhrasesTab = React.memo(function PhrasesTab({ fontSize, speakListPT, listF
   }, [showCommonFirst]);
   const filteredSections = useMemo(() => {
     if (!needle) return PHRASES_SORTED.map(sec => ({ ...sec, items: sortByFreq(sec.items) }));
-    return PHRASES_SORTED.map(sec => ({ ...sec, items: sortByFreq(sec.items.filter(it => it.pt.toLowerCase().includes(needle) || it.en.toLowerCase().includes(needle))) })).filter(sec => sec.items.length > 0);
+    return PHRASES_SORTED.map(sec => ({ ...sec, items: sortByFreq(sec.items.filter(it => foldSearch(it.pt).includes(needle) || foldSearch(it.enRich ? it.enRich.map(p => `${p.label} ${p.text}`).join(" ") : it.en).includes(needle))) })).filter(sec => sec.items.length > 0);
   }, [needle, sortByFreq]);
   const totalMatches = needle ? filteredSections.reduce((n, s) => n + s.items.length, 0) : null;
   const renderPhraseEn = (item) => {
@@ -6881,11 +6830,11 @@ const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFil
   const tbl = useMemo(() => ({ width: "100%", borderCollapse: "collapse", fontSize }), [fontSize]);
   const tdL = useMemo(() => ({ fontFamily: "var(--font-mono)", color: "var(--color-text-info)", padding: "3px 8px 3px 0", verticalAlign: "top", width: "42%", fontSize }), [fontSize]);
   const tdR = useMemo(() => ({ color: "var(--color-text-secondary)", padding: "3px 0", verticalAlign: "top", fontSize }), [fontSize]);
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
 
   const visible = useMemo(() => {
     let list = IDIOMS;
-    if (needle) list = list.filter(it => it.pt.toLowerCase().includes(needle) || it.en.toLowerCase().includes(needle) || (it.when && it.when.toLowerCase().includes(needle)));
+    if (needle) list = list.filter(it => foldSearch(it.pt).includes(needle) || foldSearch(it.en).includes(needle) || (it.when && foldSearch(it.when).includes(needle)));
     if (freqFilter === "common") list = list.filter(it => it.freq === "common");
     if (regFilter !== "all") list = list.filter(it => it.register === regFilter);
     return list;
@@ -7916,10 +7865,10 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
   const tdL    = M(() => ({ fontFamily: "var(--font-mono)", color: "var(--color-text-info)", padding: "3px 8px 3px 0", verticalAlign: "middle", width: "42%", fontSize }), [fontSize]);
   const tdR    = M(() => ({ color: "var(--color-text-secondary)", padding: "3px 0", verticalAlign: "middle", fontSize }), [fontSize]);
   const secTit = M(() => makeSecTitle(fontSize), [fontSize]);
-  const needle = ((listFilter || "").toLowerCase());
+  const needle = foldSearch(listFilter);
   const filteredNumberSections = M(() => {
     if (!needle) return NUMBERS;
-    return NUMBERS.map(sec => ({ ...sec, items: sec.items.filter(it => it.pt.toLowerCase().includes(needle) || it.en.toLowerCase().includes(needle)) })).filter(sec => sec.items.length > 0);
+    return NUMBERS.map(sec => ({ ...sec, items: sec.items.filter(it => foldSearch(it.pt).includes(needle) || foldSearch(it.en).includes(needle)) })).filter(sec => sec.items.length > 0);
   }, [needle]);
   const numTotalMatches = needle ? filteredNumberSections.reduce((n, s) => n + s.items.length, 0) : null;
 
@@ -7964,7 +7913,7 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
           const isOpen = openNumSections.has(sec.section);
           return (
             <div key={si} style={{ marginBottom: 5, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-              <button onClick={() => toggleNumSec(sec.section)} style={{
+              <button aria-expanded={openNumSections.has(sec.section)} onClick={() => toggleNumSec(sec.section)} style={{
                 width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
                 padding: "7px 10px", background: "var(--color-background-secondary)",
                 border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)",
@@ -8410,7 +8359,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
   const [extrasError, setExtrasError] = React.useState(null);
 
   // Direction: "random" | "pt-en" | "en-pt" — persisted
-  const [direction, setDirection] = React.useState(() => ls(COGNATE_DIR_KEY, "random"));
+  const [direction, setDirection] = React.useState(() => lsOneOf(COGNATE_DIR_KEY, ["random", "pt-en", "en-pt"], "random"));
 
   const allItems = React.useMemo(() => buildDrillItems(extras), [extras]);
 
@@ -8629,7 +8578,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
   }
 
   const pct = score.total > 0 ? Math.round(score.correct / score.total * 100) : null;
-  const scoreColor = pct === null ? "var(--color-text-secondary)" : pct >= 70 ? "#065f46" : "#991b1b";
+  const scoreColor = pct === null ? "var(--color-text-secondary)" : pct >= 70 ? "var(--color-text-success)" : "var(--color-text-danger)";
   const btnBase = { fontFamily: "var(--font-sans)", cursor: "pointer", borderRadius: 6, fontWeight: 600, border: "none" };
   const dirBtnStyle = (active) => ({
     fontSize: Math.max(11, fontSize - 3), fontWeight: active ? 600 : 400,
@@ -8669,7 +8618,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
           {score.total > 0 && <span style={{ marginLeft: 10 }}>{score.correct}/{score.total}{pct !== null ? ` (${pct}%)` : ""}</span>}
         </span>
       </div>
-      {extrasError && <div style={{ padding: "4px 12px", fontSize: Math.max(11, fontSize - 3), color: "#991b1b", background: "#fee2e2", flexShrink: 0 }}>{extrasError}</div>}
+      {extrasError && <div style={{ padding: "4px 12px", fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-danger)", background: "var(--color-background-danger)", flexShrink: 0 }}>{extrasError}</div>}
 
       {/* Drill card */}
       <div style={{ flex: 1, overflowY: "auto", padding: "16px 12px", display: "flex", flexDirection: "column", gap: 14 }}>
@@ -8719,7 +8668,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
               flex: 1, fontSize: Math.max(14, fontSize), padding: "8px 12px",
               borderRadius: 6, border: "2px solid",
               borderColor: result === "correct" ? "#10b981" : result === "wrong" ? "#ef4444" : "var(--color-border-tertiary)",
-              background: result === "correct" ? "#f0fdf4" : result === "wrong" ? "#fef2f2" : "var(--color-background-primary)",
+              background: result === "correct" ? "var(--color-tone-green-bg)" : result === "wrong" ? "var(--color-tone-red-bg)" : "var(--color-background-primary)",
               color: "var(--color-text-primary)", fontFamily: "var(--font-sans)", outline: "none",
             }}
             autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
@@ -8731,7 +8680,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
               title={micActive ? "Stop listening" : `Speak answer (${card.micLang})`}
               style={{ ...btnBase, padding: "0 14px", fontSize: fontSize + 2, border: "2px solid",
                 borderColor: micActive ? "#ef4444" : "var(--color-border-tertiary)",
-                background: micActive ? "#fee2e2" : "var(--color-background-secondary)",
+                background: micActive ? "var(--color-background-danger)" : "var(--color-background-secondary)",
                 color: micActive ? "#ef4444" : "var(--color-text-secondary)",
                 opacity: result !== null ? 0.4 : 1,
                 animation: micActive ? "pulse 1s infinite" : "none",
@@ -8751,8 +8700,8 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
 
         {/* Result feedback */}
         {result !== null && (
-          <div style={{ padding: "10px 14px", borderRadius: 8, background: result === "correct" ? "#d1fae5" : "#fee2e2", border: "1px solid", borderColor: result === "correct" ? "#6ee7b7" : "#fca5a5" }}>
-            <p style={{ fontWeight: 700, fontSize: Math.max(13, fontSize), color: result === "correct" ? "#065f46" : "#991b1b", margin: "0 0 4px" }}>
+          <div style={{ padding: "10px 14px", borderRadius: 8, background: result === "correct" ? "var(--color-background-success)" : "var(--color-background-danger)", border: "1px solid", borderColor: result === "correct" ? "var(--color-tone-green-border)" : "var(--color-tone-red-border)" }}>
+            <p style={{ fontWeight: 700, fontSize: Math.max(13, fontSize), color: result === "correct" ? "var(--color-text-success)" : "var(--color-text-danger)", margin: "0 0 4px" }}>
               {result === "correct" ? "✓ Correto!" : revealed ? "Answer shown" : "✗ Incorreto"}
             </p>
             {(result === "wrong" || revealed) && (
@@ -8799,19 +8748,20 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
   );
 });
 
-const CognatesTab = React.memo(function CognatesTab({ fontSize, speakListPT, listFilter, onConjugate, showGenderColors, showCommonFirst, apiKey }) {
+const CognatesTab = React.memo(function CognatesTab({ fontSize, speakListPT, listFilter, showGenderColors, showCommonFirst, apiKey }) {
   const [drillMode, setDrillMode] = React.useState(false);
   if (drillMode) {
     return <CognateDrillMode fontSize={fontSize} speakListPT={speakListPT} apiKey={apiKey} onBack={() => setDrillMode(false)} />;
   }
-  return <CognatesBrowse fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} onConjugate={onConjugate} showGenderColors={showGenderColors} showCommonFirst={showCommonFirst} onDrill={() => setDrillMode(true)} />;
+  return <CognatesBrowse fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} showGenderColors={showGenderColors} showCommonFirst={showCommonFirst} onDrill={() => setDrillMode(true)} />;
 });
 
-const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListPT, listFilter, onConjugate, showGenderColors, showCommonFirst, onDrill }) {
+const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListPT, listFilter, showGenderColors, showCommonFirst, onDrill }) {
   const tbl = useMemo(() => ({ width: "100%", borderCollapse: "collapse", fontSize }), [fontSize]);
   const tdL = useMemo(() => ({ fontFamily: "var(--font-mono)", color: "var(--color-text-info)", padding: "3px 8px 3px 0", verticalAlign: "top", width: "42%", fontSize }), [fontSize]);
   const tdR = useMemo(() => ({ color: "var(--color-text-secondary)", padding: "3px 0", verticalAlign: "top", fontSize }), [fontSize]);
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
+  const [closedHits, toggleHit] = useSearchCollapse(needle);
   const [openSections, setOpenSections] = React.useState(new Set());
   const toggleSec = (idx) => setOpenSections(prev => {
     const next = new Set(prev);
@@ -8836,9 +8786,11 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
   }, [showCommonFirst]);
   const filteredSections = useMemo(() => {
     if (!needle) return COGNATES.map(sec => ({ ...sec, items: sortByFreq(sec.items) }));
-    return COGNATES.map(sec => ({ ...sec, items: sortByFreq(sec.items.filter(it => it.pt.toLowerCase().includes(needle) || it.en.toLowerCase().includes(needle))) })).filter(sec => sec.items.length > 0);
+    return COGNATES.map(sec => ({ ...sec, items: sortByFreq(sec.items.filter(it => foldSearch(it.pt).includes(needle) || foldSearch(it.en).includes(needle))), exceptions: sec.exceptions.filter(e => foldSearch(e).includes(needle)) })).filter(sec => sec.items.length > 0 || sec.exceptions.length > 0);
   }, [needle, sortByFreq]);
-  const totalMatches = needle ? filteredSections.reduce((n, s) => n + s.items.length, 0) : null;
+  const ffMatches = needle ? FALSE_FRIENDS.filter(ff => [ff.pt, ff.en_false, ff.pt_real, ff.note].some(x => foldSearch(x).includes(needle))) : FALSE_FRIENDS;
+  const ffShown = needle ? !closedHits.has("ff") : ffOpen;
+  const totalMatches = needle ? filteredSections.reduce((n, s) => n + s.items.length + s.exceptions.length, ffMatches.length) : null;
   return (
     <div style={listPanelStyle}>
       {!needle && (
@@ -8860,20 +8812,20 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
         </div>
       )}
       {needle && <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", margin: "0 0 8px", fontStyle: "italic" }}>{totalMatches} match{totalMatches !== 1 ? "es" : ""}</p>}
-      {filteredSections.length === 0 && needle && <p style={{ fontSize, color: "var(--color-text-tertiary)", fontStyle: "italic" }}>No matches.</p>}
-      {!needle && (
+      {totalMatches === 0 && needle && <p style={{ fontSize, color: "var(--color-text-tertiary)", fontStyle: "italic" }}>No matches.</p>}
+      {(!needle || ffMatches.length > 0) && (
           <div style={{ marginBottom: 8, border: "1px solid var(--color-tone-orange-border)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button onClick={() => setFfOpen(o => !o)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px", background: "var(--color-tone-orange-bg)", border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)", color: "var(--color-tone-orange-text)", fontWeight: 700, textAlign: "left" }}>
+            <button aria-expanded={ffShown} onClick={() => needle ? toggleHit("ff") : setFfOpen(o => !o)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px", background: "var(--color-tone-orange-bg)", border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)", color: "var(--color-tone-orange-text)", fontWeight: 700, textAlign: "left" }}>
               <span>⚠ False Friends — looks like English, means something else</span>
-              <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-tone-orange-text)", marginLeft: 8 }}>{ffOpen ? "▲" : "▼"}</span>
+              <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-tone-orange-text)", marginLeft: 8 }}>{ffShown ? "▲" : "▼"}</span>
             </button>
-            {ffOpen && (
+            {ffShown && (
               <div style={{ borderTop: "1px solid var(--color-tone-orange-border)", padding: "6px 0 8px" }}>
                 <p style={{ fontSize: Math.max(10, fontSize - 2), color: "var(--color-text-warning)", margin: "0 6px 8px", fontStyle: "italic", lineHeight: 1.5 }}>
                   These EP words look like English cognates but carry a different meaning. The correct EP equivalent is shown in the right column.
                 </p>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize }}><tbody>
-                  {FALSE_FRIENDS.map((ff, ffi) => (
+                  {ffMatches.map((ff, ffi) => (
                     <tr key={ffi} style={{ borderBottom: "1px solid var(--color-tone-orange-border)" }}>
                       <td style={{ width: 32, paddingRight: 6, verticalAlign: "middle", paddingLeft: 8 }}>
                         <button onClick={() => speakListPT(ff.pt)} aria-label={`Hear: ${ff.pt}`}
@@ -8933,6 +8885,11 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
                   );
                 })}
               </tbody></table>
+              {sec.exceptions.length > 0 && (
+                <div style={{ marginTop: 4, padding: "4px 8px", background: "var(--color-background-warning)", borderRadius: "var(--border-radius-md)", fontSize, color: "var(--color-text-warning)" }}>
+                  {sec.exceptions.map((e, ei) => <div key={ei}>⚠ {e}</div>)}
+                </div>
+              )}
             </div>
           );
         }
@@ -8940,7 +8897,7 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
         const isOpen = openSections.has(si);
         return (
           <div key={si} style={{ marginBottom: 5, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button onClick={() => toggleSec(si)} style={{
+            <button aria-expanded={isOpen} onClick={() => toggleSec(si)} style={{
               width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
               padding: "7px 10px",
               background: "var(--color-background-secondary)",
@@ -9001,7 +8958,7 @@ const CognatesBrowse = React.memo(function CognatesBrowse({ fontSize, speakListP
 
 const SlangTab = React.memo(function SlangTab({ fontSize, speakListPT, listFilter }) {
   const tbl = useMemo(() => ({ width: "100%", borderCollapse: "collapse", fontSize }), [fontSize]);
-  const needle = (listFilter || "").toLowerCase();
+  const needle = foldSearch(listFilter);
   const [openSlangSections, setOpenSlangSections] = useState(new Set());
   const toggleSlangSec = (name) => setOpenSlangSections(prev => {
     const next = new Set(prev); next.has(name) ? next.delete(name) : next.add(name); return next;
@@ -9010,7 +8967,7 @@ const SlangTab = React.memo(function SlangTab({ fontSize, speakListPT, listFilte
   const collapseAllSlang = () => setOpenSlangSections(new Set());
   const filteredSections = useMemo(() => {
     if (!needle) return SLANG_SORTED;
-    return SLANG_SORTED.map(sec => ({ ...sec, items: sec.items.filter(it => it.pt.toLowerCase().includes(needle) || it.en.toLowerCase().includes(needle) || (it.example_pt && it.example_pt.toLowerCase().includes(needle)) || (it.example_en && it.example_en.toLowerCase().includes(needle))) })).filter(sec => sec.items.length > 0);
+    return SLANG_SORTED.map(sec => ({ ...sec, items: sec.items.filter(it => foldSearch(it.pt).includes(needle) || foldSearch(it.en).includes(needle) || (it.example_pt && foldSearch(it.example_pt).includes(needle)) || (it.example_en && foldSearch(it.example_en).includes(needle))) })).filter(sec => sec.items.length > 0);
   }, [needle]);
   const totalMatches = needle ? filteredSections.reduce((n, s) => n + s.items.length, 0) : null;
   return (
@@ -9070,7 +9027,7 @@ const SlangTab = React.memo(function SlangTab({ fontSize, speakListPT, listFilte
         const isOpen = openSlangSections.has(sec.section);
         return (
           <div key={si} style={{ marginBottom: 5, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-            <button onClick={() => toggleSlangSec(sec.section)} style={{
+            <button aria-expanded={openSlangSections.has(sec.section)} onClick={() => toggleSlangSec(sec.section)} style={{
               width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
               padding: "7px 10px", background: "var(--color-background-secondary)",
               border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)",
@@ -9488,11 +9445,17 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
   const settingsRef = useRef({});
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [playError, setPlayError] = useState("");
+  // v4.1.7 (P4-005): say so when the browser refuses playback. AbortError only means a pause or a new clip got there first.
+  const tryPlay = useCallback((a) => a.play().then(
+    () => setPlayError(""),
+    err => { if (err?.name !== "AbortError") setPlayError("The browser would not play this recording. Press ▶ to try again."); }
+  ), []);
   const [playing, setPlaying] = useState(false);
   const [holding, setHolding] = useState(false);   // in a repeat-after-me pause
   const [cur, setCur] = useState(0);
   const [time, setTime] = useState(0);
-  const [rate, setRate] = useState(() => ls("pe_listen_rate", 1));
+  const [rate, setRate] = useState(() => lsNum("pe_listen_rate", 0.5, 1.5, 1));
   const [loop, setLoop] = useState("off");         // off | all | sentence | ab
   const [pauseFactor, setPauseFactor] = useState(0); // 0 = no pause, else × sentence length
   const [abT, setAbT] = useState({ a: null, b: null }); // A–B loop markers, in seconds
@@ -9532,7 +9495,7 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
     a.currentTime = sents[j].start;
     handledRef.current = -1;
     setCur(j); setTime(sents[j].start);
-    if (autoplay) a.play().catch(() => {});
+    if (autoplay) tryPlay(a);
   }, [sents]);
 
   const seekTime = useCallback((t, autoplay) => {
@@ -9541,7 +9504,7 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
     a.currentTime = Math.max(0, t);
     handledRef.current = idxAt(t);   // starting mid-sentence: don't act on that sentence's end
     setCur(idxAt(t)); setTime(t);
-    if (autoplay) a.play().catch(() => {});
+    if (autoplay) tryPlay(a);
   }, [sents]);
 
   // Sentence-end logic (repeat-after-me pause, sentence loop, whole loop) and the time-based A–B loop.
@@ -9566,7 +9529,7 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
     if (t < s.end - 0.03 || handledRef.current === i) return;
     handledRef.current = i;
     const next = loop === "sentence" ? i : (i === sents.length - 1 && loop === "all") ? 0 : -1;
-    const resume = () => { if (next >= 0) seekTo(next, true); else { handledRef.current = i; setHolding(false); a.play().catch(() => {}); } };
+    const resume = () => { if (next >= 0) seekTo(next, true); else { handledRef.current = i; setHolding(false); tryPlay(a); } };
     if (pauseFactor > 0) {
       a.pause();
       setHolding(true);
@@ -9602,7 +9565,7 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
       const { a: A, b: B } = abT;
       if (loop === "ab" && A != null && B != null && (a.currentTime < A - 0.05 || a.currentTime >= B)) seekTime(A, false);
       else if (a.ended) seekTo(0, false);
-      a.play().catch(() => {});
+      tryPlay(a);
     } else a.pause();
   };
   // A–B markers. People press a beat late, so A starts AB_LEAD seconds before the press.
@@ -9670,6 +9633,7 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
           </select>
         </label>
       </div>
+      {playError && <p role="status" style={{ color: "var(--color-text-danger)", fontSize: small, margin: 0 }}>{playError}</p>}
       {loop === "ab" && (() => {
         const nb = { ...btn(false), padding: "3px 7px", fontFamily: "var(--font-mono)" };
         const mark = { fontFamily: "var(--font-mono)", minWidth: 52, color: "var(--color-text-primary)" };
@@ -9808,7 +9772,16 @@ const HELP_SECTIONS = [
     <p><b>↺ Clear</b> (or Clear chat) erases the conversation and starts fresh. It keeps your settings, lists and recordings.</p>
   </>) },
   { id: "style", group: "Conversation", title: "Level, register, corrections and topics", body: () => (<>
-    <p><b>Level</b> uses the six levels of the Common European Framework (QECR), and its grammar follows the Camões Institute’s <i>Referencial Camões PLE</i>, the basis of the CAPLE exams. It sets how hard the replies are: A1 uses short present-tense sentences; A2 adds the pretérito perfeito and imperfeito; B1 adds the future, conditional and present subjunctive; B2 adds the imperfect and future subjunctive and answers in colloquial Portuguese with no English unless you ask; C1 and C2 use complex, idiomatic and finally native-level Portuguese. The same levels decide which tenses the Conjugator groups under each level, which tenses the Verb Quiz asks, which Word Order sentences appear, and which sources Cloze and Dictation offer.</p>
+    <p><b>Level</b> uses the six levels of the Common European Framework (QECR), and its grammar follows the Camões Institute’s <i>Referencial Camões PLE</i>, the basis of the CAPLE exams. It sets how hard the replies are:</p>
+    <table style={{ borderCollapse: "collapse" }}><tbody>
+      <tr><td style={{ verticalAlign: "top", paddingRight: 10, fontWeight: 700 }}>A1</td><td style={{ paddingBottom: 4 }}>Beginner. Very short sentences and everyday words. Present tense, estar a + infinitive, ir + infinitive, and common social imperatives such as olha and diga.</td></tr>
+      <tr><td style={{ verticalAlign: "top", paddingRight: 10, fontWeight: 700 }}>A2</td><td style={{ paddingBottom: 4 }}>Elementary. Simple sentences. Adds the pretérito perfeito and imperfeito, and the affirmative and negative imperative.</td></tr>
+      <tr><td style={{ verticalAlign: "top", paddingRight: 10, fontWeight: 700 }}>B1</td><td style={{ paddingBottom: 4 }}>Intermediate. Natural sentences and wider vocabulary. Adds the pretérito perfeito composto, future, conditional, present subjunctive and personal infinitive.</td></tr>
+      <tr><td style={{ verticalAlign: "top", paddingRight: 10, fontWeight: 700 }}>B2</td><td style={{ paddingBottom: 4 }}>Upper intermediate. Colloquial Portuguese with no English unless you ask. Adds the imperfect and future subjunctive, if-sentences, contracted pronouns (mo, lho) and the se-passive.</td></tr>
+      <tr><td style={{ verticalAlign: "top", paddingRight: 10, fontWeight: 700 }}>C1</td><td style={{ paddingBottom: 4 }}>Advanced. Wide, idiomatic vocabulary and complex sentences, including compound subjunctive tenses.</td></tr>
+      <tr><td style={{ verticalAlign: "top", paddingRight: 10, fontWeight: 700 }}>C2</td><td style={{ paddingBottom: 4 }}>Near-native. As to an educated native speaker: every register, including formal and literary turns.</td></tr>
+    </tbody></table>
+    <p>The same levels decide which tenses the Conjugator groups under each level, which tenses the Verb Quiz asks, which Word Order sentences appear, and which sources Cloze and Dictation offer.</p>
     <p><b>Register</b> (⚙ Settings): Standard is clear, textbook Portuguese. Colloquial sounds like a relaxed, educated Lisbon local, with everyday contractions such as “tou” and “pra”.</p>
     <p><b>Error correction</b> (⚙ Settings): Correct at end, Only if asked, or Never correct. <b>English translation</b> shows or hides the translation under each reply.</p>
     <p><b>Topics</b> (⚙ Settings): tap the subjects you want the conversation to lean towards, or add your own with + Add. Choosing Chip Carving also gives the partner a list of the correct European Portuguese carving terms.</p>
@@ -9888,12 +9861,12 @@ const HELP_SECTIONS = [
     <p><b>Keys</b>: Anthropic for the AI features; Azure (with its region) for the natural voices and recordings. <b>Remove</b> deletes a key from this browser.</p>
     <p><b>Default font size</b> and <b>Display theme</b> (Light, Dark or follow the System) set how the app looks; A− A+ in the top bar adjusts text for the current session only.</p>
     <p><b>Language level, Error correction, Conversation register, English translation, Topics</b>: see “Level, register, corrections and topics”. <b>Speaker default</b>: whether replies are read aloud automatically when the app opens.</p>
-    <p><b>S&H Vocab panel</b> and <b>Companion photo</b> show or hide those features. <b>Gender colour-coding</b> tints nouns by gender in Cognates and Chip Carving. <b>Common words first</b> moves frequent items to the top of Cognates, Phrases and Opposites. <b>Roleplay</b> passes matching phrases and idioms to the partner during role play.</p>
+    <p><b>S&H Vocab panel</b> and <b>Companion photo</b> show or hide those features. <b>Gender colour-coding</b> tints nouns by gender in Cognates, Chip Carving and Numbers. <b>Common words first</b> moves frequent items to the top of Cognates, Phrases and Opposites. <b>Roleplay</b> passes matching phrases and idioms to the partner during role play.</p>
     <p><b>List tabs</b> hides lists you don’t use (at least one stays). <b>Conjugation cache</b> shows how many verbs are stored and lets you clear them.</p>
   </>) },
   { id: "data", group: "Settings and your data", title: "Where your data is kept and what costs money", body: () => (<>
     <p>Everything stays in this browser on this device: keys, settings, review lists, cached conjugations and recordings. Nothing syncs between devices, and clearing the browser’s data for this site removes it all.</p>
-    <p><b>Uses Claude tokens</b> (your Anthropic account): chat replies, Conjugator lookups not already cached, S&H Vocab cards, AI grading in Cloze and Verb Quiz conjugations. <b>Uses Azure</b> (your Azure account): reading aloud with an Azure voice and each 🎧 recording. <b>Free</b>: the Lists, device voices, replaying recordings and anything already cached.</p>
+    <p><b>Uses Claude tokens</b> (your Anthropic account): chat replies, Conjugator lookups not already cached, S&H Vocab cards, AI grading in Cloze, Verb Quiz conjugations and the extra words in the Cognates drill. <b>Uses Azure</b> (your Azure account): reading aloud with an Azure voice and each 🎧 recording. <b>Free</b>: the Lists, device voices, replaying recordings and anything already cached.</p>
     <p>The partner can make mistakes. Treat its Portuguese as practice material, and check anything important.</p>
   </>) },
 ];
@@ -10126,23 +10099,23 @@ function App() {
 
 function AppMain() {
 
-  const [theme, setTheme] = useState(() => ls("pe_theme", "light"));
+  const [theme, setTheme] = useState(() => lsOneOf("pe_theme", ["light", "dark", "system"], "light"));
   // v4.1.0: a level saved as "B2+" (before C1 and C2 existed) becomes B2; anything unknown becomes A2.
   const [level, setLevel] = useState(() => { const v = ls("pe_level", "A2"); return v === "B2+" ? "B2" : LEVELS.includes(v) ? v : "A2"; });
   const [correctionMode, setCorrectionMode] = useState(() => {
     const v = ls("pe_correction", "end");
     if (v === "inline") { lsSet("pe_correction", "end"); return "end"; }
-    return v;
+    return CORRECTION_MODES.some(m => m.id === v) ? v : "end";
   });
-  const [registerMode, setRegisterMode] = useState(() => ls("pe_register", "standard"));
-  const [apiKey, setApiKey] = useState(() => ls("pe_api_key", ""));
+  const [registerMode, setRegisterMode] = useState(() => lsOneOf("pe_register", REGISTER_MODES.map(m => m.id), "standard"));
+  const [apiKey, setApiKey] = useState(() => lsText("pe_api_key"));
   const [apiKeyInput, setApiKeyInput] = useState("");
-  const [azureKey, setAzureKey] = useState(() => ls("pe_azure_key", ""));
+  const [azureKey, setAzureKey] = useState(() => lsText("pe_azure_key"));
   const [azureKeyInput, setAzureKeyInput] = useState("");
-  const [azureRegion, setAzureRegion] = useState(() => (ls("pe_azure_region", "") || "").replace(/[^A-Za-z0-9-]/g, ""));
+  const [azureRegion, setAzureRegion] = useState(() => lsText("pe_azure_region").replace(/[^A-Za-z0-9-]/g, ""));
   const [topics, setTopics] = useState(() => {
     const saved = ls("pe_topics", null);
-    if (saved && Array.isArray(saved)) return saved;
+    if (Array.isArray(saved)) return saved.filter(t => t && typeof t.label === "string");
     return DEFAULT_TOPICS.map(l => ({ label: l, selected: l !== "Chip carving" }));
   });
   const [customTopic, setCustomTopic] = useState("");
@@ -10160,8 +10133,8 @@ function AppMain() {
   const [rpPrompt, setRpPrompt] = useState("");           // assembled+editable prompt
   const [rpCorpusEnabled, setRpCorpusEnabled] = useState(() => { const v = ls("pe_rp_corpus", true); return v === true || v === "true"; }); // corpus injection toggle
   const [rpCorpus, setRpCorpus] = useState(null);         // active corpus block injected into system prompt
-  const [rpSeenPhrases, setRpSeenPhrases] = useState(() => new Set(ls("pe_rp_seen", {}).phrases || [])); // phrases seen in roleplay context
-  const [rpSeenIdioms,  setRpSeenIdioms]  = useState(() => new Set(ls("pe_rp_seen", {}).idioms  || [])); // idioms seen in roleplay context
+  const [rpSeenPhrases, setRpSeenPhrases] = useState(() => new Set(lsTextList(ls("pe_rp_seen", {})?.phrases))); // phrases seen in roleplay context
+  const [rpSeenIdioms,  setRpSeenIdioms]  = useState(() => new Set(lsTextList(ls("pe_rp_seen", {})?.idioms))); // idioms seen in roleplay context
   const [headerCollapsed, setHeaderCollapsed] = useState(() => ls("pe_header_collapsed", false) === true); // collapsible header
   const [activePanel, setActivePanel] = useState(null);
   const [listTab, setListTab] = useState("cognates");
@@ -10170,9 +10143,14 @@ function AppMain() {
   // then the grouped row of all tabs with an "All lists" button back to it.
   const [listHome, setListHome] = useState(true);
   const listTabRowRef = useRef(null);
-  const [hiddenListTabs, setHiddenListTabs] = useState(() => new Set(ls("pe_hidden_list_tabs", [])));
+  const [hiddenListTabs, setHiddenListTabs] = useState(() => new Set(lsTextList(ls("pe_hidden_list_tabs", []))));
+  // v4.1.7: if the open list gets hidden, move to the first visible one (was done during render).
+  useEffect(() => {
+    const visible = LIST_TABS.filter(t => !hiddenListTabs.has(t.id));
+    if (visible.length > 0 && !visible.some(t => t.id === listTab)) setListTab(visible[0].id);
+  }, [hiddenListTabs, listTab]);
   const [listFilter, setListFilter] = useState("");
-  const [baseFontSize, setBaseFontSize] = useState(() => ls("pe_fontsize", 16));
+  const [baseFontSize, setBaseFontSize] = useState(() => lsNum("pe_fontsize", 11, 24, 16));
   const [fontOffset, setFontOffset] = useState(0);
   const fontSize = Math.max(11, Math.min(24, baseFontSize + fontOffset));
   // v4.1.5: defaults to None ("") and keeps the user's choice across visits; an unknown stored verb falls back to None
@@ -10201,8 +10179,8 @@ function AppMain() {
   const [vocabReview, setVocabReview] = useState(() => validateVocabReview(ls("pe_vocab_review", []))); // v3.5.7 P2-001: drop entries that would crash the render
   const [vocabShowReview, setVocabShowReview] = useState(false);
   const [confirmClearReview, setConfirmClearReview] = useState(false); // v4.1.6
-  const [showVocab, setShowVocab] = useState(() => ls("pe_show_vocab", true));
-  const [showTranslation, setShowTranslation] = useState(() => ls("pe_show_translation", true));
+  const [showVocab, setShowVocab] = useState(() => lsBool("pe_show_vocab", true));
+  const [showTranslation, setShowTranslation] = useState(() => lsBool("pe_show_translation", true));
   const [showGenderColors, setShowGenderColors] = useState(() => { const v = ls("pe_gender_colors", false); return v === true || v === "true"; });
   const [showCommonFirst, setShowCommonFirst] = useState(() => { const v = ls("pe_common_first", false); return v === true || v === "true"; });
   const [verbDropdownOpen, setVerbDropdownOpen] = useState(false);
@@ -10299,8 +10277,8 @@ function AppMain() {
   // Speech state
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [ttsEnabled, setTtsEnabled] = useState(() => ls("pe_tts_enabled", false));
-  const [companionOpen, setCompanionOpen] = useState(() => ls("pe_companion_open", !window.matchMedia("(max-width: 600px)").matches)); // default: hidden on phones, shown on wider screens
+  const [ttsEnabled, setTtsEnabled] = useState(() => lsBool("pe_tts_enabled", false));
+  const [companionOpen, setCompanionOpen] = useState(() => lsBool("pe_companion_open", !window.matchMedia("(max-width: 600px)").matches)); // default: hidden on phones, shown on wider screens
   // Phone-width screen. There the "show companion" control sits in the header instead of
   // floating over the left edge, where it covered content such as the Conjugator's Random verb.
   // v4.0.0: a phone held sideways is wider than 600 px but short; it gets the phone layout too.
@@ -10329,7 +10307,20 @@ function AppMain() {
   const [focusSheetOpen, setFocusSheetOpen] = useState(false);
   useEffect(() => {
     if (!moreOpen && !focusSheetOpen) return;
-    const onKey = e => { if (e.key === "Escape") { setMoreOpen(false); setFocusSheetOpen(false); } };
+    const onKey = e => {
+      if (e.key === "Escape") { setMoreOpen(false); setFocusSheetOpen(false); return; }
+      if (e.key !== "Tab") return;
+      // v4.1.7: keep Tab inside the open sheet.
+      const sheet = document.querySelector(`[role="dialog"][aria-label="${moreOpen ? "More" : "Conversation focus"}"]`);
+      if (!sheet) return;
+      const items = [...sheet.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+        .filter(el => !el.disabled && el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      const inside = sheet.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [moreOpen, focusSheetOpen]);
@@ -10338,13 +10329,13 @@ function AppMain() {
     if (!isNarrow || listHome || activePanel !== "lists") return;
     listTabRowRef.current?.querySelector('[data-active="1"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [isNarrow, listHome, activePanel, listTab]);
-  const [ttsRate, setTtsRate] = useState(() => ls("pe_tts_rate", 1.0));
+  const [ttsRate, setTtsRate] = useState(() => lsNum("pe_tts_rate", 0.25, 2, 1.0));
   const ttsRateRef = useRef(ttsRate);
   const [voices, setVoices] = useState([]);
   const [selectedVoice, setSelectedVoice] = useState(null);
   const [speechLang, setSpeechLang] = useState("pt-PT");
   const speechSupported = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
-  const ttsSupported = "speechSynthesis" in window;
+  const ttsSupported = !!window.speechSynthesis;
 
   // Load voices — they load async in most browsers
   useEffect(() => {
@@ -10648,8 +10639,6 @@ function AppMain() {
     }
   }, [azureKey, azureRegion]);
 
-  // Find a real browser SpeechSynthesisVoice for fallback — never pass the fake __azure__ object
-
   const speakViaBrowser = useCallback((text, lang, voice) => {
     if (!ttsSupported) return;
     window.speechSynthesis.cancel();
@@ -10837,7 +10826,7 @@ function AppMain() {
     const text = rawText.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, "").trim().replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '').trim();
     // If we exit early (no text, or already loading), ensure enviarStopRef
     // is cleared so future onend events are not silently suppressed.
-    if (!rawText.trim() || loading) { enviarStopRef.current = false; return; }
+    if (!text || loading) { enviarStopRef.current = false; return; } // v4.1.7: emoji-only input has no text to send
     if (!apiKey) { enviarStopRef.current = false; return; } // v4.0.1: no key, nothing to send to; the text stays in the box
     const userMsg = { id: nextMsgId(), role: "user", content: text };
 
@@ -10997,7 +10986,7 @@ function AppMain() {
 
 
   const fetchVocabCard = async (word, pos) => {
-    const cacheKey = `${pos}:${word}`;
+    const cacheKey = `${level}:${pos}:${word}`;
     if (vocabCache.current[cacheKey]) {
       // v3.5.7 P3-001: cancel any slower earlier fetch so its reply cannot replace this card later.
       vocabAbortRef.current?.abort();
@@ -11039,7 +11028,7 @@ function AppMain() {
   // Called speculatively so the next draw is instant if the fetch completes in time.
   const prefetchVocabCard = async (word, pos, signal) => {
     if (!word || !apiKey) return;
-    const cacheKey = `${pos}:${word}`;
+    const cacheKey = `${level}:${pos}:${word}`;
     if (vocabCache.current[cacheKey]) return;
     const bookQuote = SH_QUOTES[pos]?.[word] || "";
     try {
@@ -11165,7 +11154,8 @@ function AppMain() {
 
   // Shared body of lookupVerb and lookupVerbFor (merged in v3.5.7, P3-002). Any newer lookup, cached or
   // not, aborts the older request, and only the current request may touch the visible state (P3-002).
-  const runConjLookup = async (v) => {
+  const runConjLookup = async (typed) => {
+    const v = (typed || "").toLocaleLowerCase("pt-PT"); // v4.1.7: "Falar" and "falar" share one cache entry
     if (!v) return;
     // Stage 1: structural check (free, instant)
     const structuralError = validateVerbInput(v);
@@ -11177,6 +11167,12 @@ function AppMain() {
       setConjLoading(false);
       setConjugation(conjCache.current[v]);
       setConjError("");
+      return;
+    }
+    if (!apiKey) {
+      conjAbortRef.current?.abort(); conjAbortRef.current = null;
+      setConjLoading(false); setConjugation(null);
+      setConjError("Looking up a new verb needs your Anthropic API key. Add it in ⚙ Settings.");
       return;
     }
     conjAbortRef.current?.abort();
@@ -11219,6 +11215,10 @@ function AppMain() {
     setVerbInput(v);
     return runConjLookup(v);
   };
+  // v4.1.7: one stable handler for the list tabs, so React.memo is not defeated by a new arrow each render.
+  const lookupVerbForRef = useRef(lookupVerbFor);
+  lookupVerbForRef.current = lookupVerbFor;
+  const conjugateFromList = useCallback((v) => { lookupVerbForRef.current(v); setActivePanel("verblookup"); }, []);
 
   const handleKey = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
 
@@ -11231,6 +11231,7 @@ function AppMain() {
   const practiceInChat = (prompt) => {
     setActivePanel(null);
     if (!apiKey) { setMicNotice("Practice in chat needs your Anthropic API key. Add it in ⚙ Settings."); return; }
+    if (loading) { setMicNotice("A reply is still loading. Press Practice in chat again when it finishes."); return; }
     setTimeout(() => { sendMessageRef.current?.(prompt); }, 100);
   };
   // v4.1.4 (P3-003): a stable Retry callback. sendMessage is a new function on every render, and
@@ -11266,11 +11267,11 @@ function AppMain() {
     : REGULAR_ER_IR_VERBS;
 
   const filteredVerbDropdown = useMemo(() => {
-    const q = verbDropdownSearch.toLowerCase();
+    const q = foldSearch(verbDropdownSearch);
     if (!q) return ALL_VERB_INFS_SORTED;
     return ALL_VERB_INFS_SORTED.filter(v => {
       const en = ALL_VERBS_MAP.get(v) || "";
-      return v.includes(q) || en.toLowerCase().includes(q);
+      return foldSearch(v).includes(q) || foldSearch(en).includes(q);
     });
   }, [verbDropdownSearch]);
 
@@ -11384,42 +11385,12 @@ function AppMain() {
         </div>
       )}
 
-      {/* Companion re-open button (shown when sidebar closed) */}
-      {!companionOpen && !isNarrow && (
-        <button
-          onClick={() => setCompanionOpen(true)}
-          title="Show companion"
-          aria-label="Show companion panel"
-          style={{
-            position: "fixed", left: 0, top: "50%", transform: "translateY(-50%)",
-            zIndex: 100,
-            background: "var(--color-background-secondary)",
-            border: "0.5px solid var(--color-border-tertiary)",
-            borderLeft: "none",
-            borderRadius: "0 var(--border-radius-md) var(--border-radius-md) 0",
-            cursor: "pointer",
-            padding: "10px 5px",
-            fontSize: Math.max(14, fontSize + 1),
-            color: "var(--color-text-secondary)",
-            writingMode: "vertical-rl",
-            letterSpacing: "0.05em",
-            lineHeight: 1.2,
-          }}>
-          👤
-        </button>
-      )}
-
       {/* ── Main app column ── */}
     <div style={{ colorScheme: theme === "system" ? "light dark" : theme, fontFamily: "var(--font-sans)", display: "flex", flexDirection: "column", flex: 1, minWidth: 0, height: "100dvh", minHeight: isNarrow ? 0 : 400, background: "var(--color-background-primary)" }}>
 
-      {/* Accessibility: polite live region for API errors and status messages.
-          Screen readers announce content changes here without interrupting flow. */}
-      <div aria-live="polite" aria-atomic="true" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)", whiteSpace: "nowrap" }}
-        id="pe-live-region" />
-
       {/* Azure TTS failure notice: fixed so it is visible from list panels too, where the voice bar is hidden. */}
       {ttsNotice && !storageFull && (
-        <div role="status" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99998, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid #fcd34d", borderRadius: 8, padding: "8px 14px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
+        <div role="status" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99998, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid var(--color-border-warning)", borderRadius: 8, padding: "8px 14px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
           title="Click to dismiss" onClick={() => setTtsNotice("")}>
           ⚠ {ttsNotice}
         </div>
@@ -11427,7 +11398,7 @@ function AppMain() {
 
       {/* Storage-full banner — rendered as React state (C-12) */}
       {storageFull && (
-        <div role="alert" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99999, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid #fcd34d", borderRadius: 8, padding: "10px 18px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
+        <div role="alert" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99999, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid var(--color-border-warning)", borderRadius: 8, padding: "10px 18px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
           title="Click to dismiss" onClick={() => setStorageFull(false)}>
           ⚠ Settings could not be saved — storage is full or unavailable (e.g. private browsing). Changes will be lost on reload.
         </div>
@@ -11435,7 +11406,7 @@ function AppMain() {
 
       {/* Review-list-full banner — non-blocking, mirrors the storage-full pattern (P3-001) */}
       {reviewFull && (
-        <div role="alert" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99999, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid #fcd34d", borderRadius: 8, padding: "10px 18px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
+        <div role="alert" style={{ position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 99999, background: "var(--color-background-warning)", color: "var(--color-text-warning)", border: "1px solid var(--color-border-warning)", borderRadius: 8, padding: "10px 18px", fontSize: Math.max(12, fontSize - 2), boxShadow: "0 4px 12px rgba(0,0,0,0.15)", maxWidth: "90vw", textAlign: "center", cursor: "pointer" }}
           title="Click to dismiss" onClick={() => setReviewFull(false)}>
           ⚠ Review list is full ({VOCAB_REVIEW_CAP} words). Remove some entries before adding more.
         </div>
@@ -11459,7 +11430,7 @@ function AppMain() {
           </div>
           <span style={{ fontSize: Math.max(10, fontSize - 4), color: "var(--color-text-tertiary)" }}>▼ Expand</span>
         </button>
-        {isNarrow && !companionOpen && (
+        {!companionOpen && (
           <button title="Show companion" aria-label="Show companion panel" style={{ ...toolBtn(false, fontSize), margin: "3px 12px 3px 0", borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => setCompanionOpen(true)}>👤</button>
         )}
         </div>
@@ -11510,7 +11481,7 @@ function AppMain() {
           <div style={segCtrl}>
             {LEVELS.map((l, i) => {
               const pos = i === 0 ? "first" : i === LEVELS.length - 1 ? "last" : "mid";
-              return <button key={l} style={segBtn(level === l, pos, fontSize)} aria-label={`Level ${l}`} onClick={() => applyLevel(l)}>{l}</button>;
+              return <button key={l} aria-pressed={level === l} style={segBtn(level === l, pos, fontSize)} aria-label={`Level ${l}`} onClick={() => applyLevel(l)}>{l}</button>;
             })}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 2, marginLeft: 10, background: "var(--color-background-secondary)", borderRadius: 6, padding: "2px 4px", position: "relative", border: "1px solid var(--color-border-tertiary)" }}>
@@ -11523,7 +11494,7 @@ function AppMain() {
           </div>
           <button style={{ ...toolBtn(false, fontSize), marginLeft: 4, color: "var(--color-accent-green-mid)", background: "var(--color-background-green)", border: "1px solid var(--color-border-green)", borderRadius: 6, fontSize: Math.max(11, fontSize - 3) }} onClick={() => { chatAbortRef.current?.abort(); setMessages([]); setLastUsage(null); setRpCorpus(null); setCostSnooze(10000); }}>↺ Clear</button>
           <button title="Collapse header" aria-label="Collapse header" style={{ ...toolBtn(false, fontSize), marginLeft: 4, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => { setHeaderCollapsed(true); try { localStorage.setItem("pe_header_collapsed", "true"); } catch(e) {} }}>▲ Collapse</button>
-          {isNarrow && !companionOpen && (
+          {!companionOpen && (
             <button title="Show companion" aria-label="Show companion panel" style={{ ...toolBtn(false, fontSize), marginLeft: 4, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)" }} onClick={() => setCompanionOpen(true)}>👤</button>
           )}
           {lastUsage && (() => {
@@ -11570,7 +11541,7 @@ function AppMain() {
         {/* Focus Verb */}
         <div ref={verbDropdownRef} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: Math.max(10, fontSize - 6), fontWeight: 600, color: "var(--color-text-tertiary)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Focus Verb</span>
-          <button onClick={() => { setVerbDropdownOpen(o => !o); setVerbDropdownSearch(""); }}
+          <button aria-expanded={verbDropdownOpen} onClick={() => { setVerbDropdownOpen(o => !o); setVerbDropdownSearch(""); }}
             style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 600, padding: "3px 10px", borderRadius: 6, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: IRREGULAR_VERBS_SET.has(verbOfSession) ? "var(--color-accent-maroon)" : "var(--color-accent-blue)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, maxWidth: 330, overflow: "hidden" }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {(() => {
@@ -11619,7 +11590,7 @@ function AppMain() {
         {/* Focus Idiom */}
         <div ref={idiomDropdownRef} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: Math.max(10, fontSize - 6), fontWeight: 600, color: "var(--color-text-tertiary)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Focus Idiom</span>
-          <button onClick={() => { setIdiomDropdownOpen(o => !o); setIdiomDropdownSearch(""); }}
+          <button aria-expanded={idiomDropdownOpen} onClick={() => { setIdiomDropdownOpen(o => !o); setIdiomDropdownSearch(""); }}
             style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 600, padding: "3px 10px", borderRadius: 6, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-accent-violet)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, maxWidth: 260 }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{focusIdiom ? focusIdiom.pt : "None"}</span>
             {focusIdiom && (
@@ -11640,14 +11611,14 @@ function AppMain() {
                   style={{ padding: "5px 12px", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-secondary)", fontStyle: "italic" }}
                   onClick={() => { setFocusIdiom(null); setIdiomDropdownOpen(false); setIdiomDropdownSearch(""); }}>None</HoverDiv>
                 {IDIOMS.filter(id => {
-                  const q = idiomDropdownSearch.toLowerCase();
-                  return !q || id.pt.toLowerCase().includes(q) || id.en.toLowerCase().includes(q) || id.when.toLowerCase().includes(q);
+                  const q = foldSearch(idiomDropdownSearch);
+                  return !q || foldSearch(id.pt).includes(q) || foldSearch(id.en).includes(q) || foldSearch(id.when).includes(q);
                 }).map((id, i) => {
                   const isSelected = focusIdiom?.pt === id.pt;
                   return (
                     <HoverDiv key={i}
-                      baseBg={isSelected ? "#f3e8ff" : "var(--color-background-primary)"}
-                      hoverBg={isSelected ? "#f3e8ff" : "var(--color-surface-raised)"}
+                      baseBg={isSelected ? "var(--color-background-violet)" : "var(--color-background-primary)"}
+                      hoverBg={isSelected ? "var(--color-background-violet)" : "var(--color-surface-raised)"}
                       style={{ padding: "6px 12px", cursor: "pointer", borderBottom: "0.5px solid var(--color-surface-raised)" }}
                       onClick={() => {
                         setFocusIdiom(id); setIdiomDropdownOpen(false); setIdiomDropdownSearch("");
@@ -11666,7 +11637,7 @@ function AppMain() {
         {/* Focus Grammar */}
         <div ref={grammarDropdownRef} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: Math.max(10, fontSize - 6), fontWeight: 600, color: "var(--color-text-tertiary)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Focus Grammar</span>
-          <button onClick={() => setGrammarDropdownOpen(o => !o)}
+          <button aria-expanded={grammarDropdownOpen} onClick={() => setGrammarDropdownOpen(o => !o)}
             style={{ fontSize: Math.max(13, fontSize - 1), fontWeight: 600, padding: "3px 10px", borderRadius: 6, border: "1px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)", color: "var(--color-accent-teal)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, maxWidth: 220 }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{focusGrammar ? focusGrammar.label : "None"}</span>
             {focusGrammar && (
@@ -11705,6 +11676,7 @@ function AppMain() {
         {/* Roleplay toggle button — rightmost item in focus bar */}
         <button
           onClick={() => { setRpOpen(o => !o); setFocusSheetOpen(false); }}
+          aria-pressed={rpOpen}
           style={{ ...toolBtn(rpOpen, fontSize), marginLeft: isNarrow ? 0 : "auto", minHeight: isNarrow ? 44 : undefined, borderRadius: 6, fontSize: Math.max(11, fontSize - 3), background: rpOpen ? "var(--color-background-green)" : undefined, color: rpOpen ? "var(--color-accent-blue)" : "var(--color-text-secondary)", border: rpOpen ? "1px solid var(--color-border-green)" : "1px solid var(--color-border-tertiary)", padding: "3px 10px", whiteSpace: "nowrap" }}>
           🎭 Role Play
         </button>
@@ -11812,10 +11784,12 @@ function AppMain() {
           {rpCorpusEnabled && rpCorpus && (
             <p style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", margin: "0", fontStyle: "italic" }}>
               {(() => {
-                const phraseMatches = (rpCorpus.match(/\[.*?\]:/g) || []).filter(s => !s.startsWith("[Idioms"));
-                const idiomMatch   = rpCorpus.includes("[Idioms]:");
-                const phraseCount  = (rpCorpus.match(/"[^"]+"/g) || []).length - (idiomMatch ? (rpCorpus.match(/\[Idioms\]:.*/) || [""])[0].split('"').length >> 1 : 0);
-                const idiomCount   = idiomMatch ? ((rpCorpus.match(/\[Idioms\]:.*/) || [""])[0].match(/"[^"]+"/g) || []).length / 2 | 0 : 0;
+                // v4.1.7: count the entries on each "[Section]: ..." line; each starts with a quoted phrase.
+                let phraseCount = 0, idiomCount = 0;
+                rpCorpus.split("\n").filter(l => l.startsWith("[")).forEach(l => {
+                  const n = (l.match(/(?:\]: |; )"/g) || []).length;
+                  if (l.startsWith("[Idioms]:")) idiomCount += n; else phraseCount += n;
+                });
                 const parts = [];
                 if (phraseCount > 0) parts.push(`${phraseCount} phrase${phraseCount !== 1 ? "s" : ""}`);
                 if (idiomCount  > 0) parts.push(`${idiomCount} idiom${idiomCount  !== 1 ? "s" : ""}`);
@@ -11947,7 +11921,7 @@ function AppMain() {
             <div style={segCtrl}>
               {[[14,"Small"],[16,"Medium"],[18,"Large"],[20,"X-Large"]].map(([size, label], i, arr) => {
                 const pos = i === 0 ? "first" : i === arr.length - 1 ? "last" : "mid";
-                return <button key={size} style={segBtn(baseFontSize === size, pos, fontSize)} onClick={() => applyBaseFontSize(size)}>{label}</button>;
+                return <button key={size} aria-pressed={baseFontSize === size} style={segBtn(baseFontSize === size, pos, fontSize)} onClick={() => applyBaseFontSize(size)}>{label}</button>;
               })}
             </div>
             {fontOffset !== 0 && (
@@ -11961,7 +11935,7 @@ function AppMain() {
             <div style={segCtrl}>
               {[["light","☀ Light"],["dark","☾ Dark"],["system","⊙ System"]].map(([id, label], i, arr) => {
                 const pos = i === 0 ? "first" : i === arr.length - 1 ? "last" : "mid";
-                return <button key={id} style={segBtn(theme === id, pos, fontSize)} onClick={() => applyTheme(id)}>{label}</button>;
+                return <button key={id} aria-pressed={theme === id} style={segBtn(theme === id, pos, fontSize)} onClick={() => applyTheme(id)}>{label}</button>;
               })}
             </div>
           </div>
@@ -11970,7 +11944,7 @@ function AppMain() {
             <div style={segCtrl}>
               {LEVELS.map((l, i) => {
                 const pos = i === 0 ? "first" : i === LEVELS.length - 1 ? "last" : "mid";
-                return <button key={l} style={segBtn(level === l, pos, fontSize)} aria-label={`Level ${l}`} onClick={() => applyLevel(l)}>{l}</button>;
+                return <button key={l} aria-pressed={level === l} style={segBtn(level === l, pos, fontSize)} aria-label={`Level ${l}`} onClick={() => applyLevel(l)}>{l}</button>;
               })}
             </div>
           </div>
@@ -11979,7 +11953,7 @@ function AppMain() {
             <div style={segCtrl}>
               {CORRECTION_MODES.map((m, i) => {
                 const pos = i === 0 ? "first" : i === CORRECTION_MODES.length - 1 ? "last" : "mid";
-                return <button key={m.id} style={segBtn(correctionMode === m.id, pos, fontSize)} onClick={() => applyCorrection(m.id)}>{m.label}</button>;
+                return <button key={m.id} aria-pressed={correctionMode === m.id} style={segBtn(correctionMode === m.id, pos, fontSize)} onClick={() => applyCorrection(m.id)}>{m.label}</button>;
               })}
             </div>
           </div>
@@ -11988,7 +11962,7 @@ function AppMain() {
             <div style={segCtrl}>
               {REGISTER_MODES.map((m, i) => {
                 const pos = i === 0 ? "first" : "last";
-                return <button key={m.id} style={segBtn(registerMode === m.id, pos, fontSize)} onClick={() => applyRegister(m.id)}>{m.label}</button>;
+                return <button key={m.id} aria-pressed={registerMode === m.id} style={segBtn(registerMode === m.id, pos, fontSize)} onClick={() => applyRegister(m.id)}>{m.label}</button>;
               })}
             </div>
             <p style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", margin: "5px 0 12px", fontStyle: "italic" }}>
@@ -12003,7 +11977,7 @@ function AppMain() {
               {[["on","🔊 On"],["off","🔇 Off"]].map(([id, label], i, arr) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "on" ? ttsEnabled : !ttsEnabled;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => {
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => {
                   const next = id === "on";
                   setTtsEnabled(next);
                   lsSet("pe_tts_enabled", next);
@@ -12018,7 +11992,7 @@ function AppMain() {
               {[["show","Show"],["hide","Hide"]].map(([id, label], i) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "show" ? showTranslation : !showTranslation;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => {
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => {
                   const next = id === "show";
                   setShowTranslation(next);
                   lsSet("pe_show_translation", next);
@@ -12035,7 +12009,7 @@ function AppMain() {
               {[["show","Show"],["hide","Hide"]].map(([id, label], i) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "show" ? showVocab : !showVocab;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => {
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => {
                   const next = id === "show";
                   setShowVocab(next);
                   lsSet("pe_show_vocab", next);
@@ -12053,7 +12027,7 @@ function AppMain() {
               {[["show","Show"],["hide","Hide"]].map(([id, label], i) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "show" ? companionOpen : !companionOpen;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => {
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => {
                   const next = id === "show";
                   setCompanionOpen(next);
                   lsSet("pe_companion_open", next);
@@ -12066,11 +12040,18 @@ function AppMain() {
           </div>
           <p style={{ ...secTitle, color: "var(--color-accent-purple)", fontWeight: 700, textDecoration: "underline" }}>Topics</p>
           <div style={{ marginBottom: 8 }}>
-            {topics.map((t, i) => (
-              <button key={t.label} style={chip(t.selected, fontSize)} onClick={() => toggleTopic(i)}>
-                {t.label}{!DEFAULT_TOPICS.includes(t.label) && <span onClick={e => { e.stopPropagation(); removeTopic(i); }} style={{ marginLeft: 5, opacity: 0.7 }}>×</span>}
-              </button>
-            ))}
+            {topics.map((t, i) => {
+              const custom = !DEFAULT_TOPICS.includes(t.label);
+              return (
+                <span key={t.label} style={{ display: "inline-block", position: "relative" }}>
+                  <button aria-pressed={t.selected} style={{ ...chip(t.selected, fontSize), ...(custom ? { paddingRight: 32 } : {}) }} onClick={() => toggleTopic(i)}>{t.label}</button>
+                  {custom && (
+                    <button aria-label={`Remove topic ${t.label}`} onClick={() => removeTopic(i)}
+                      style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", padding: "0 4px", cursor: "pointer", lineHeight: 1, fontSize: Math.max(13, fontSize - 1), color: t.selected ? "#fff" : "var(--color-text-tertiary)" }}>×</button>
+                  )}
+                </span>
+              );
+            })}
           </div>
           {topics.some(t => t.label === "Chip carving" && t.selected) && (
             <div style={{ margin: "8px 0 10px", padding: "10px 12px", background: "var(--color-background-warning)", border: "1px solid var(--color-accent-amber)", borderRadius: "var(--border-radius-md)", fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-warning)", lineHeight: 1.5 }}>
@@ -12094,11 +12075,11 @@ function AppMain() {
               {[["on","On"],["off","Off"]].map(([id, label], i) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "on" ? showGenderColors : !showGenderColors;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => { const next = id === "on"; setShowGenderColors(next); lsSet("pe_gender_colors", next); }}>{label}</button>;
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => { const next = id === "on"; setShowGenderColors(next); lsSet("pe_gender_colors", next); }}>{label}</button>;
               })}
             </div>
             <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "5px 0 0", fontStyle: "italic" }}>
-              When On, nouns with an article (o/a/os/as) are tinted by gender in the Cognates and Chip Carving lists.
+              When On, nouns with an article (o/a/os/as) are tinted by gender in the Cognates, Chip Carving and Numbers lists.
             </p>
           </div>
           <p style={{ ...secTitle, color: "var(--color-accent-purple)", fontWeight: 700, textDecoration: "underline" }}>Common Words First</p>
@@ -12107,7 +12088,7 @@ function AppMain() {
               {[["on","On"],["off","Off"]].map(([id, label], i) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "on" ? showCommonFirst : !showCommonFirst;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => { const next = id === "on"; setShowCommonFirst(next); lsSet("pe_common_first", next); }}>{label}</button>;
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => { const next = id === "on"; setShowCommonFirst(next); lsSet("pe_common_first", next); }}>{label}</button>;
               })}
             </div>
             <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "5px 0 0", fontStyle: "italic" }}>
@@ -12120,7 +12101,7 @@ function AppMain() {
               {[["on","On"],["off","Off"]].map(([id, label], i) => {
                 const pos = i === 0 ? "first" : "last";
                 const active = id === "on" ? rpCorpusEnabled : !rpCorpusEnabled;
-                return <button key={id} style={segBtn(active, pos, fontSize)} onClick={() => { const next = id === "on"; setRpCorpusEnabled(next); lsSet("pe_rp_corpus", next); }}>{label}</button>;
+                return <button key={id} aria-pressed={active} style={segBtn(active, pos, fontSize)} onClick={() => { const next = id === "on"; setRpCorpusEnabled(next); lsSet("pe_rp_corpus", next); }}>{label}</button>;
               })}
             </div>
             <p style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-text-tertiary)", margin: "5px 0 0", fontStyle: "italic" }}>
@@ -12194,9 +12175,6 @@ function AppMain() {
       )}
       {activePanel === "lists" && (() => {
         const visibleListTabs = LIST_TABS.filter(t => !hiddenListTabs.has(t.id));
-        if (visibleListTabs.length > 0 && !visibleListTabs.find(t => t.id === listTab)) {
-          setListTab(visibleListTabs[0].id);
-        }
         // v4.0.1: tabs grouped by purpose (LIST_GROUPS); a group whose tabs are all hidden is left out.
         const visibleGroups = LIST_GROUPS.map(g => ({ ...g, tabs: visibleListTabs.filter(t => t.group === g.id) })).filter(g => g.tabs.length > 0);
         const groupLabelStyle = { fontSize: 10, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-tertiary)", fontFamily: "var(--font-sans)", whiteSpace: "nowrap" };
@@ -12295,7 +12273,7 @@ function AppMain() {
                     const isOpen = openPronSections.has(sec.section);
                     return (
                       <div key={si} style={{ marginBottom: 5, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-                        <button onClick={() => togglePronSec(sec.section)} style={{
+                        <button aria-expanded={openPronSections.has(sec.section)} onClick={() => togglePronSec(sec.section)} style={{
                           width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
                           padding: "7px 10px", background: "var(--color-background-secondary)",
                           border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)",
@@ -12400,7 +12378,7 @@ function AppMain() {
                     const isOpen = openPronSections.has(sec.section);
                     return (
                       <div key={si} style={{ marginBottom: 5, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-                        <button onClick={() => togglePronSec(sec.section)} style={{
+                        <button aria-expanded={openPronSections.has(sec.section)} onClick={() => togglePronSec(sec.section)} style={{
                           width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
                           padding: "7px 10px", background: "var(--color-background-secondary)",
                           border: "none", cursor: "pointer", fontSize, fontFamily: "var(--font-sans)",
@@ -12430,7 +12408,7 @@ function AppMain() {
                                   : item.example_pt;
                                 return (
                                   <React.Fragment key={ii}>
-                                    <tr style={{ borderBottom: item.note ? "none" : "1px solid #ede9fe", verticalAlign: "top" }}>
+                                    <tr style={{ borderBottom: item.note ? "none" : "1px solid var(--color-border-violet)", verticalAlign: "top" }}>
                                       <td style={{ width: 32, paddingRight: 4, paddingTop: 6, verticalAlign: "middle" }}>
                                         <button onClick={() => speakListPT(speakText, "pt-PT")}
                                           aria-label={`Hear: ${item.example_pt}`}
@@ -12452,7 +12430,7 @@ function AppMain() {
                                     </tr>
                                     {/* Note row */}
                                     {(item.anchorFlag && item.anchorNote) || item.note ? (
-                                      <tr style={{ borderBottom: "1px solid #ede9fe" }}>
+                                      <tr style={{ borderBottom: "1px solid var(--color-border-violet)" }}>
                                         <td></td>
                                         <td colSpan={4} style={{ fontSize: Math.max(11, fontSize - 2), color: "var(--color-text-tertiary)", fontStyle: "italic", paddingBottom: 5, paddingRight: 8, lineHeight: 1.5 }}>
                                           {item.anchorFlag && item.anchorNote && <span>{item.anchorNote}</span>}
@@ -12679,10 +12657,10 @@ function AppMain() {
             <OppositesPanel fontSize={fontSize} speakListPT={speakListPT} speechSupported={speechSupported} showCommonFirst={showCommonFirst} listFilter={listFilter} />
           )}
           {listTab === "cognates" && (
-            <CognatesTab fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} onConjugate={(v) => { lookupVerbFor(v); setActivePanel("verblookup"); }} showGenderColors={showGenderColors} showCommonFirst={showCommonFirst} apiKey={apiKey} />
+            <CognatesTab fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} showGenderColors={showGenderColors} showCommonFirst={showCommonFirst} apiKey={apiKey} />
           )}
           {listTab === "chipcarving" && (
-            <ChipCarvingTab fontSize={fontSize} speakListPT={speakListPT} onConjugate={(v) => { lookupVerbFor(v); setActivePanel("verblookup"); }} showGenderColors={showGenderColors} />
+            <ChipCarvingTab fontSize={fontSize} speakListPT={speakListPT} onConjugate={conjugateFromList} showGenderColors={showGenderColors} />
           )}
           {listTab === "cloze" && (
             <ClozeTab
@@ -12716,7 +12694,7 @@ function AppMain() {
             <SlangTab fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} />
           )}
           {listTab === "wordorder" && (
-            <WordOrderTab level={level} speakListPT={speakListPT} onConjugate={(v) => { lookupVerbFor(v); setActivePanel("verblookup"); }} fontSize={fontSize} />
+            <WordOrderTab level={level} speakListPT={speakListPT} onConjugate={conjugateFromList} fontSize={fontSize} />
           )}
         </div>
         );
@@ -12771,7 +12749,7 @@ function AppMain() {
                 const isUsageOpen = conjUsageOpen.has(group.level);
                 return (
                   <div key={group.level} style={{ marginBottom: 12, border: "0.5px solid var(--color-border-tertiary)", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-                    <button onClick={() => setConjOpenGroups(prev => {
+                    <button aria-expanded={isOpen} onClick={() => setConjOpenGroups(prev => {
                         const next = new Set(prev);
                         next.has(group.level) ? next.delete(group.level) : next.add(group.level);
                         return next;
@@ -12801,7 +12779,7 @@ function AppMain() {
                           ))}
                         </div>
                         <div style={{ borderTop: "0.5px solid var(--color-border-tertiary)" }}>
-                          <button onClick={() => setConjUsageOpen(prev => { const next = new Set(prev); next.has(group.level) ? next.delete(group.level) : next.add(group.level); return next; })}
+                          <button aria-expanded={isUsageOpen} onClick={() => setConjUsageOpen(prev => { const next = new Set(prev); next.has(group.level) ? next.delete(group.level) : next.add(group.level); return next; })}
                             style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "5px 10px", background: "var(--color-background-teal)", border: "none", cursor: "pointer", fontFamily: "var(--font-sans)" }}>
                             <span style={{ fontSize: Math.max(11, fontSize - 3), fontWeight: 600, color: "var(--color-accent-teal)" }}>WHEN TO USE THESE TENSES</span>
                             <span style={{ fontSize: Math.max(11, fontSize - 3), color: "var(--color-accent-teal)" }}>{isUsageOpen ? "▲" : "▼"}</span>
@@ -12838,7 +12816,7 @@ function AppMain() {
                 );
               })}
               <div style={{ marginTop: 4, border: "0.5px solid #a3e635", borderRadius: "var(--border-radius-md)", overflow: "hidden" }}>
-                <button onClick={() => setShortcutsOpen(o => !o)}
+                <button aria-expanded={shortcutsOpen} onClick={() => setShortcutsOpen(o => !o)}
                   style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "7px 10px", background: "var(--color-background-lime)", border: "none", cursor: "pointer", fontFamily: "var(--font-sans)" }}>
                   <span style={{ fontSize: Math.max(12, fontSize - 2), fontWeight: 700, color: "var(--color-accent-lime)", letterSpacing: "0.04em" }}>SPOKEN EP SHORTCUTS — PAST & FUTURE ALTERNATIVES</span>
                   <span style={{ fontSize: Math.max(12, fontSize - 2), color: "var(--color-accent-lime)" }}>{shortcutsOpen ? "▲" : "▼"}</span>
@@ -13672,8 +13650,8 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
     background: "var(--color-background-primary)", color: "var(--color-text-primary)",
     fontFamily: "var(--font-sans)", outline: "none", boxSizing: "border-box",
   };
-  const resultColor = result === "correct" ? "var(--color-text-success)" : result === "accent" ? "#b45309" : "var(--color-text-danger)";
-  const resultBg    = result === "correct" ? "var(--color-background-success)" : result === "accent" ? "#fef3c7" : "var(--color-background-danger)";
+  const resultColor = result === "correct" ? "var(--color-text-success)" : result === "accent" ? "var(--color-tone-amber-text)" : "var(--color-text-danger)";
+  const resultBg    = result === "correct" ? "var(--color-background-success)" : result === "accent" ? "var(--color-background-warning)" : "var(--color-background-danger)";
 
   // ── SETUP PHASE ──
   if (phase === "setup") {
@@ -13741,7 +13719,7 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8 }}>
           {[
             { label: "Correct",  val: stats.correct, color: "var(--color-text-success)", bg: "var(--color-background-success)" },
-            { label: "Accents",  val: stats.accent,  color: "#b45309",                   bg: "#fef3c7" },
+            { label: "Accents",  val: stats.accent,  color: "var(--color-tone-amber-text)",                   bg: "var(--color-background-warning)" },
             { label: "Missed",   val: stats.wrong,   color: "var(--color-text-danger)",  bg: "var(--color-background-danger)" },
           ].map(({ label, val, color, bg }) => (
             <div key={label} style={{ background: bg, borderRadius: "var(--border-radius-md)", padding: "10px 8px", textAlign: "center" }}>
@@ -13778,7 +13756,7 @@ const ClozeTab = React.memo(function ClozeTab({ level, speakListPT, apiKey, font
         </div>
         <div style={{ display: "flex", gap: 6 }}>
           <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "var(--color-background-success)", color: "var(--color-text-success)", fontWeight: 700 }}>{stats.correct}</span>
-          <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "#fef3c7", color: "#b45309", fontWeight: 700 }}>{stats.accent}</span>
+          <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "var(--color-background-warning)", color: "var(--color-tone-amber-text)", fontWeight: 700 }}>{stats.accent}</span>
           <span style={{ fontSize: Math.max(11, fontSize - 3), padding: "2px 8px", borderRadius: 999, background: "var(--color-background-danger)", color: "var(--color-text-danger)", fontWeight: 700 }}>{stats.wrong}</span>
           <button style={{ ...btn(false, true), fontSize: Math.max(11, fontSize - 3), padding: "2px 8px" }} onClick={endSession}>End session</button>
         </div>
