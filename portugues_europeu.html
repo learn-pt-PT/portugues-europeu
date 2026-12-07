@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.2.0 -->
+  <!-- version: 4.2.1 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.2.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.2.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -366,22 +366,24 @@ const IRREGULAR_VERBS = [
 ];
 
 const REGULAR_AR_VERBS = [
+  { inf:"acabar", freq:"high", en:"to finish; (acabar de) to have just" }, { inf:"achar", freq:"high", en:"to think (have an opinion); to find" },
   { inf:"amar", en:"to love" }, { inf:"andar", en:"to walk" },
   { inf:"arrumar", en:"to tidy up" }, { inf:"aumentar", en:"to increase" },
   { inf:"cantar", en:"to sing" }, { inf:"casar", en:"to marry" },
   { inf:"chamar", en:"to call" }, { inf:"combinar", en:"to combine" },
-  { inf:"comprar", freq:"high", en:"to buy" }, { inf:"contar", en:"to count/tell" }, { inf:"cozinhar", en:"to cook" },
+  { inf:"comprar", freq:"high", en:"to buy" }, { inf:"contar", en:"to count/tell" }, { inf:"cozinhar", en:"to cook" }, { inf:"deixar", freq:"high", en:"to leave; to let" },
   { inf:"descansar", en:"to rest" }, { inf:"desenhar", en:"to draw" },
   { inf:"desejar", en:"to wish" }, { inf:"empurrar", en:"to push" }, { inf:"encontrar", freq:"high", en:"to find" },
-  { inf:"ensinar", en:"to teach" }, { inf:"entrar", en:"to enter" }, { inf:"escutar", en:"to listen" },
+  { inf:"ensinar", en:"to teach" }, { inf:"entrar", en:"to enter" }, { inf:"escutar", en:"to listen" }, { inf:"esperar", freq:"high", en:"to wait; to hope; to expect" },
   { inf:"estudar", en:"to study" }, { inf:"falar", freq:"high", en:"to speak" },
   { inf:"fechar", en:"to close" },
   { inf:"gostar", freq:"high", en:"to like" }, { inf:"guardar", en:"to keep" },
   { inf:"lavar", en:"to wash" }, { inf:"lembrar", en:"to remind; (lembrar-se de) to remember" }, { inf:"levar", freq:"high", en:"to take" },
   { inf:"morar", en:"to live (reside)" }, { inf:"mostrar", en:"to show" },
   { inf:"mudar", en:"to change" }, { inf:"nadar", en:"to swim" },
-  { inf:"parar", en:"to stop" }, { inf:"perguntar", en:"to ask" }, { inf:"precisar", freq:"high", en:"to need" },
-  { inf:"trabalhar", freq:"high", en:"to work" },
+  { inf:"parar", en:"to stop" }, { inf:"passar", freq:"high", en:"to pass; to spend (time)" }, { inf:"pensar", freq:"high", en:"to think" }, { inf:"perguntar", en:"to ask" }, { inf:"precisar", freq:"high", en:"to need" },
+  { inf:"tomar", freq:"high", en:"to take (a coffee, medicine, a decision)" },
+  { inf:"trabalhar", freq:"high", en:"to work" }, { inf:"voltar", freq:"high", en:"to come back; to return" },
 ];
 
 const REGULAR_ER_IR_VERBS = [
@@ -446,6 +448,13 @@ const SEMI_IRREGULAR_ER_IR_VERBS = [
     ["valerei","valerás","valerá","valeremos","valerão","valerão"],
     ["valeria"],
     ["valido"]]},
+  { inf:"ouvir", freq:"high", en:"to hear; to listen", note:"Eu: ouço and oiço are both correct in EP, and oiço is very common in everyday speech in Portugal. The present conjuntivo follows the same stem (ouça or oiça).", tenses:[
+    ["ouço","ouves","ouve","ouvimos","ouvem","ouvem"],
+    ["ouvi","ouviste","ouviu","ouvimos","ouviram","ouviram"],
+    ["ouvia","ouvias","ouvia","ouvíamos","ouviam","ouviam"],
+    ["ouvirei","ouvirás","ouvirá","ouviremos","ouvirão","ouvirão"],
+    ["ouviria"],
+    ["ouvido"]]},
   { inf:"pedir", freq:"high", en:"to ask for/request", tenses:[
     ["peço","pedes","pede","pedimos","pedem","pedem"],
     ["pedi","pediste","pediu","pedimos","pediram","pediram"],
@@ -530,6 +539,13 @@ const SEMI_IRREGULAR_ER_IR_VERBS = [
     ["competirei","competirás","competirá","competiremos","competirão","competirão"],
     ["competiria"],
     ["competido"]]},
+  { inf:"conseguir", freq:"high", en:"to manage (to); to be able to", tenses:[
+    ["consigo","consegues","consegue","conseguimos","conseguem","conseguem"],
+    ["consegui","conseguiste","conseguiu","conseguimos","conseguiram","conseguiram"],
+    ["conseguia","conseguias","conseguia","conseguíamos","conseguiam","conseguiam"],
+    ["conseguirei","conseguirás","conseguirá","conseguiremos","conseguirão","conseguirão"],
+    ["conseguiria"],
+    ["conseguido"]]},
   { inf:"consentir", en:"to consent", tenses:[
     ["consinto","consentes","consente","consentimos","consentem","consentem"],
     ["consenti","consentiste","consentiu","consentimos","consentiram","consentiram"],
@@ -572,6 +588,13 @@ const SEMI_IRREGULAR_ER_IR_VERBS = [
     ["repetirei","repetirás","repetirá","repetiremos","repetirão","repetirão"],
     ["repetiria"],
     ["repetido"]]},
+  { inf:"sentir", freq:"high", en:"to feel; (sentir-se) to feel (well, tired...)", tenses:[
+    ["sinto","sentes","sente","sentimos","sentem","sentem"],
+    ["senti","sentiste","sentiu","sentimos","sentiram","sentiram"],
+    ["sentia","sentias","sentia","sentíamos","sentiam","sentiam"],
+    ["sentirei","sentirás","sentirá","sentiremos","sentirão","sentirão"],
+    ["sentiria"],
+    ["sentido"]]},
   { inf:"sugerir", en:"to suggest", tenses:[
     ["sugiro","sugeres","sugere","sugerimos","sugerem","sugerem"],
     ["sugeri","sugeriste","sugeriu","sugerimos","sugeriram","sugeriram"],
@@ -817,6 +840,13 @@ const SEMI_IRREGULAR_ER_IR_VERBS = [
     ["buscarei","buscarás","buscará","buscaremos","buscarão","buscarão"],
     ["buscaria"],
     ["buscado"]]},
+  { inf:"chegar", freq:"high", en:"to arrive; to be enough (chega!)", tenses:[
+    ["chego","chegas","chega","chegamos","chegam","chegam"],
+    ["cheguei","chegaste","chegou","chegámos","chegaram","chegaram"],
+    ["chegava","chegavas","chegava","chegávamos","chegavam","chegavam"],
+    ["chegarei","chegarás","chegará","chegaremos","chegarão","chegarão"],
+    ["chegaria"],
+    ["chegado"]]},
   { inf:"começar", freq:"high", en:"to begin", tenses:[
     ["começo","começas","começa","começamos","começam","começam"],
     ["comecei","começaste","começou","começámos","começaram","começaram"],
@@ -7008,7 +7038,7 @@ const IDIOM_REGISTER_COLORS = {
   rude:       { bg: "var(--color-tone-red-bg)", color: "var(--color-tone-red-text)", border: "var(--color-tone-red-border)" },
 };
 
-const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFilter, rpSeenIdioms }) {
+const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFilter, rpSeenIdioms, isNarrow }) {
   const [freqFilter, setFreqFilter] = useState("all");
   const [regFilter, setRegFilter]   = useState("all");
 
@@ -7056,12 +7086,12 @@ const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFil
           return (
             <React.Fragment key={item.pt}>
             <tr style={{ borderBottom: item.example_pt ? "none" : "1px solid var(--color-border-tertiary)" }}>
-              <td style={{ width: 32, paddingRight: 6, verticalAlign: "middle" }}>
+              <td style={{ width: 32, paddingRight: 6, verticalAlign: isNarrow ? "top" : "middle", paddingTop: isNarrow ? 6 : 0 }}>
                 <button onClick={() => speakListPT(item.pt)}
                   aria-label={`Hear: ${item.pt}`}
                   style={{ fontSize: Math.max(12, fontSize - 2), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-border-tertiary)", background: "var(--color-surface)", cursor: "pointer", lineHeight: 1 }}>▶</button>
               </td>
-              <td style={{ ...tdL, width: "34%", paddingBottom: 8, paddingTop: 6 }}>
+              <td style={{ ...tdL, width: isNarrow ? "auto" : "34%", paddingBottom: 8, paddingTop: 6 }}>
                 {item.pt}
                 {rpSeenIdioms && rpSeenIdioms.has(item.pt) && (
                   <span style={{ marginLeft: 5, fontSize: Math.max(9, fontSize - 5), padding: "1px 4px", borderRadius: 3, background: "var(--color-background-green)", color: "var(--color-accent-green-mid)", border: "1px solid var(--color-border-green)", fontFamily: "var(--font-sans)", verticalAlign: "middle" }}>ctx</span>
@@ -7072,9 +7102,16 @@ const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFil
                     <span style={{ fontSize: Math.max(11, fontSize - 4), color: "var(--color-text-tertiary)", fontFamily: "var(--font-sans)" }}>{item.freq}</span>
                   </div>
                 )}
+                {/* v4.2.1: on phones the meaning and usage stack here, so the table never scrolls sideways */}
+                {isNarrow && (
+                  <div style={{ marginTop: 4, fontFamily: "var(--font-sans)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
+                    <div>{item.en}</div>
+                    <div style={{ fontStyle: "italic", color: "var(--color-text-tertiary)" }}>{item.when}</div>
+                  </div>
+                )}
               </td>
-              <td style={{ ...tdR, width: "32%", paddingBottom: 8, paddingTop: 6 }}>{item.en}</td>
-              <td style={{ ...tdR, paddingBottom: 8, paddingTop: 6, fontStyle: "italic" }}>{item.when}</td>
+              {!isNarrow && <td style={{ ...tdR, width: "32%", paddingBottom: 8, paddingTop: 6 }}>{item.en}</td>}
+              {!isNarrow && <td style={{ ...tdR, paddingBottom: 8, paddingTop: 6, fontStyle: "italic" }}>{item.when}</td>}
             </tr>
             {/* v4.2.0: example sentence (common idioms) under the gloss, with its own play button */}
             {item.example_pt && (
@@ -7084,7 +7121,7 @@ const IdiomsTab = React.memo(function IdiomsTab({ fontSize, speakListPT, listFil
                     aria-label={`Hear example: ${item.example_pt}`}
                     style={{ fontSize: Math.max(11, fontSize - 4), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-border-info)", background: "var(--color-background-info)", color: "var(--color-accent-blue)", cursor: "pointer", lineHeight: 1 }}>▶</button>
                 </td>
-                <td colSpan={3} style={{ padding: "0 0 8px", verticalAlign: "top" }}>
+                <td colSpan={isNarrow ? 1 : 3} style={{ padding: "0 0 8px", verticalAlign: "top" }}>
                   <p style={{ fontSize: Math.max(11, fontSize - 1), fontStyle: "italic", color: "var(--color-text-info)", margin: "0 0 1px", lineHeight: 1.5 }}>{item.example_pt}</p>
                   {item.example_en && <p style={{ fontSize: Math.max(10, fontSize - 2), color: "var(--color-text-tertiary)", margin: 0, lineHeight: 1.4 }}>{item.example_en}</p>}
                 </td>
@@ -7295,6 +7332,19 @@ const ChipCarvingTab = React.memo(function ChipCarvingTab({ fontSize, speakListP
   const isRevealed = (sectionId, itemIdx) => !!revealedRows[`${sectionId}-${itemIdx}`];
 
   // ── Shared style helpers ──────────────────────────────────────────────────
+  // v4.2.1: example sentence (Carving Verbs) with its own play button.
+  const renderExample = (item) => (
+    <div data-tts="1" style={{ display: "flex", alignItems: "flex-start", gap: 8, width: "100%", textAlign: "left", cursor: "default" }}>
+      <button
+        onClick={(e) => { e.stopPropagation(); speakListPT(item.example_pt); }}
+        aria-label={`Hear example: ${item.example_pt}`}
+        style={{ fontSize: Math.max(11, fontSize - 4), padding: "1px 5px", borderRadius: 4, border: "1px solid var(--color-border-info)", background: "var(--color-background-info)", color: "var(--color-accent-blue)", cursor: "pointer", lineHeight: 1, flexShrink: 0 }}>▶</button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ fontSize: Math.max(11, fontSize - 1), fontStyle: "italic", color: "var(--color-text-info)", margin: "0 0 1px", lineHeight: 1.5, fontFamily: "var(--font-sans)" }}>{item.example_pt}</p>
+        {item.example_en && <p style={{ fontSize: Math.max(10, fontSize - 2), color: "var(--color-text-tertiary)", margin: 0, lineHeight: 1.4, fontFamily: "var(--font-sans)" }}>{item.example_en}</p>}
+      </div>
+    </div>
+  );
   const chipGenderTint = React.useCallback((ptText) => {
     if (!showGenderColors) return {};
     if (/^(os?|as?)\s+/.test(ptText)) {
@@ -7473,6 +7523,7 @@ const ChipCarvingTab = React.memo(function ChipCarvingTab({ fontSize, speakListP
                   )}
                 </div>
               </div>
+              {currentItem.example_pt && <div style={{ marginTop: 10 }}>{renderExample(currentItem)}</div>}
             </div>
           ) : (
             <div style={{ marginBottom: 16 }} />
@@ -7534,7 +7585,7 @@ const ChipCarvingTab = React.memo(function ChipCarvingTab({ fontSize, speakListP
                     key={idx}
                     onClick={(e) => { if (e.target.closest("[data-tts]")) return; toggleReveal(sec.id, idx); }}
                     style={{
-                      display: "flex", alignItems: "center", gap: 8,
+                      display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
                       padding: "6px 12px", borderBottom: "1px solid var(--color-border-tertiary)",
                       cursor: "pointer", background: "transparent",
                       transition: "background 0.1s",
@@ -7589,6 +7640,8 @@ const ChipCarvingTab = React.memo(function ChipCarvingTab({ fontSize, speakListP
                         <span style={{ fontSize, color: "var(--color-text-tertiary)", letterSpacing: 2 }}>—</span>
                       )}
                     </div>
+
+                    {item.example_pt && isRevealed(sec.id, idx) && renderExample(item)}
                   </div>
                 ))}
               </div>
@@ -12712,7 +12765,7 @@ function AppMain() {
             <PhrasesTab fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} showCommonFirst={showCommonFirst} rpSeenPhrases={rpSeenPhrases} />
           )}
           {listTab === "idioms" && (
-            <IdiomsTab fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} rpSeenIdioms={rpSeenIdioms} />
+            <IdiomsTab fontSize={fontSize} speakListPT={speakListPT} listFilter={listFilter} rpSeenIdioms={rpSeenIdioms} isNarrow={isNarrow} />
           )}
           {listTab === "verbquiz" && (
             <VerbQuizTab
