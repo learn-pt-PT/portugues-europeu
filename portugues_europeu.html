@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#181c1a" media="(prefers-color-scheme: dark)" />
   <title>Português Europeu</title>
   <meta name="description" content="European Portuguese language learning app — vocabulary, conjugation, grammar, listening, and speaking practice." />
-  <!-- version: 4.4.0 -->
+  <!-- version: 4.4.1 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.anthropic.com https://*.tts.speech.microsoft.com https://api.github.com; img-src data:; media-src blob:; worker-src blob:;">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -206,7 +206,7 @@ const PANELS = [
 ];
 
 const APP_META = {
-  version: "4.4.0", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
+  version: "4.4.1", // ALWAYS update the <!-- version: X.Y.Z --> comment in <head> to match
   date: "",  // Left blank intentionally — do not populate at commit time.
            // Filled at runtime via GitHub API in the aboutOpen useEffect.
   developer: "Steve Frederick",
@@ -5264,9 +5264,12 @@ const MessageBubble = React.memo(function MessageBubble({ m, fontSize, ttsSuppor
           <div style={{ ...bubbleStyle, alignSelf: "flex-start", maxWidth: "100%", color: "var(--color-accent-maroon)", fontWeight: 700 }}>Correction: {endCorrection}</div>
         )}
         {ttsSupported && (
-          <button onClick={() => speak(m.content, m.cast)}
-            style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
-            aria-label="Read aloud" title="Read aloud, each character in their own voice">🔊</button>
+          <div style={{ display: "flex", gap: 2 }}>
+            <button onClick={() => speak(m.content, m.cast)}
+              style={{ alignSelf: "flex-start", background: "none", border: "none", cursor: "pointer", fontSize: Math.max(12, fontSize - 2), color: "var(--color-text-tertiary)", padding: "0 4px" }}
+              aria-label="Read aloud" title="Read aloud, each character in their own voice">🔊</button>
+            {saveAudioBtn}
+          </div>
         )}
       </div>
     );
@@ -6144,6 +6147,11 @@ const OppositesTab = React.memo(function OppositesTab({ fontSize, speakListPT, o
 // v4.1.2: why a drill mic (Opposites, Min. Pairs, Numbers, Cognates) ended without scoring.
 // Same wording as the chat mic's micNotice in createRecognition. Not shown when the user
 // presses Stop: stopMic() clears the ref first, so that recognizer's events are ignored.
+// v4.4.1: Brave exposes SpeechRecognition but does not provide the speech service behind it, so the mic
+// either fails or listens without ever returning text. Say so instead of starting the recognizer.
+function peIsBrave() { return !!navigator.brave; }
+const PE_BRAVE_MIC_TEXT = "Speech input does not work in Brave. Use the latest Chrome, Edge or Safari to speak.";
+
 function drillMicNotice(err) {
   if (err === "start-failed") return "The mic could not start. Wait a second and tap 🎤 again.";
   return {
@@ -6218,6 +6226,7 @@ const OppositesQuiz = React.memo(function OppositesQuiz({ fontSize, speakListPT,
   function startMicGuess() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR || !item || result !== null) return;
+    if (peIsBrave()) { setMicNotice(PE_BRAVE_MIC_TEXT); return; }
     stopMic();
     const r = new SR();
     r.lang = "pt-PT"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
@@ -6522,6 +6531,7 @@ const MinimalPairs = React.memo(function MinimalPairs({
   function startMicGuess() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR || !pair || !quizTarget) return;
+    if (peIsBrave()) { setMicNotice(PE_BRAVE_MIC_TEXT); return; }
     stopMic();
     const r = new SR();
     // continuous=true keeps the engine alive long enough to capture short words
@@ -8158,6 +8168,7 @@ const NumbersTab = React.memo(function NumbersTab({ fontSize, speakListPT, stopS
   function startMic(lang) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
+    if (peIsBrave()) { setMicNotice(PE_BRAVE_MIC_TEXT); return; }
     stopMic();
     const r = new SR();
     // continuous=true keeps the engine alive long enough to capture short words
@@ -8886,6 +8897,7 @@ const CognateDrillMode = React.memo(function CognateDrillMode({ fontSize, speakL
 
   function startMic() {
     if (!SR || !card || result !== null) return;
+    if (peIsBrave()) { setMicNotice(PE_BRAVE_MIC_TEXT); return; }
     stopMic();
     const r = new SR();
     r.lang = card.micLang; r.continuous = false; r.interimResults = true; r.maxAlternatives = 5;
@@ -9832,10 +9844,15 @@ function peSplitSentences(text) {
   return out;
 }
 
-async function peSynthesizeSentences(sentences, voiceName, key, region) {
+// v4.4.1: voices (optional) holds one Azure voice per sentence, for a group conversation; each sentence is then
+// wrapped in its own <voice> element within the one request. Without it the whole text uses voiceName, as before.
+async function peSynthesizeSentences(sentences, voiceName, key, region, voices) {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-  const body = sentences.map(esc).join(`<break time='${PE_AUDIO_GAP_MS}ms'/>`);
-  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-PT'><voice name='${voiceName}'><break time='${PE_TTS_LEAD_MS}ms'/>${body}</voice></speak>`;
+  const gap = `<break time='${PE_AUDIO_GAP_MS}ms'/>`, lead = `<break time='${PE_TTS_LEAD_MS}ms'/>`;
+  const inner = voices && voices.length === sentences.length
+    ? sentences.map((s, i) => `<voice name='${voices[i]}'>${i === 0 ? lead : ""}${esc(s)}${i < sentences.length - 1 ? gap : ""}</voice>`).join("")
+    : `<voice name='${voiceName}'>${lead}${sentences.map(esc).join(gap)}</voice>`;
+  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-PT'>${inner}</speak>`;
   const resp = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: { "Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3" },
@@ -10117,12 +10134,18 @@ function PracticePlayer({ meta, fontSize, onToggleKeep, onDelete }) {
       <div style={{ maxHeight: 320, overflowY: "auto", lineHeight: 1.7, fontSize: Math.max(15, fontSize), color: "var(--color-text-primary)", padding: "4px 2px" }}>
         {sents.map((s, i) => {
           const inAb = loop === "ab" && abT.a != null && abT.b != null && s.end > abT.a && s.start < abT.b;
+          // v4.4.1: a group recording starts a new line, with the speaker's name, whenever the speaker changes.
+          const newSpeaker = !!s.speaker && (i === 0 || sents[i - 1].speaker !== s.speaker);
           return (
-            <span key={i} ref={el => (sentRefs.current[i] = el)} onClick={() => seekTo(i, true)} title="Play from here"
-              role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); seekTo(i, true); } }}
-              style={{ cursor: "pointer", padding: "1px 2px", borderRadius: 4, background: i === cur ? "var(--color-background-info)" : inAb ? "var(--color-background-secondary)" : "transparent", color: i === cur ? "var(--color-accent-blue)" : undefined, fontWeight: i === cur ? 600 : 400 }}>
-              {s.text}{" "}
-            </span>
+            <React.Fragment key={i}>
+              {newSpeaker && i > 0 && <br />}
+              <span ref={el => (sentRefs.current[i] = el)} onClick={() => seekTo(i, true)} title="Play from here"
+                role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); seekTo(i, true); } }}
+                style={{ cursor: "pointer", padding: "1px 2px", borderRadius: 4, background: i === cur ? "var(--color-background-info)" : inAb ? "var(--color-background-secondary)" : "transparent", color: i === cur ? "var(--color-accent-blue)" : undefined, fontWeight: i === cur ? 600 : 400 }}>
+                {newSpeaker && <span style={{ fontSize: Math.max(11, fontSize - 4), fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--color-text-tertiary)", marginRight: 6 }}>{s.speaker}</span>}
+                {s.text}{" "}
+              </span>
+            </React.Fragment>
           );
         })}
       </div>
@@ -10204,6 +10227,7 @@ const HELP_SECTIONS = [
     <p>Open <b>⚙ Settings</b>, paste your <b>Anthropic API key</b> and press Save. The key powers the conversation partner, the Conjugator, S&H Vocab cards and AI grading in drills. Without it the chat is off, but the Lists and most drills still work.</p>
     <p>For natural European Portuguese voices, also paste an <b>Azure TTS key</b>, press Save, and type the key’s <b>region</b> (eastus) in the field that appears. This adds the voices Raquel, Fernanda and Duarte and makes Listening recordings possible. Without Azure, the app uses whatever voices your device has.</p>
     <p>Then choose your <b>level</b> (A1, A2, B1, B2, C1 or C2) at the top of the screen and start typing. Keys stay in this browser and are sent only to Anthropic and Azure. “Getting your API keys” explains where to obtain them.</p>
+    <p><b>Browser</b>: use the latest version of Chrome, Edge or Safari; older versions may not run the app or its speech input correctly. Brave is only partly supported: the chat, the voices and Listening recordings work there, but speech input does not, so the 🎤 button and the speaking drills only show a notice.</p>
   </>) },
   { id: "keys", group: "Getting started", title: "Getting your API keys: what they do, where to get them, what they cost", body: () => (<>
     <p>The app uses two services. Each needs a key from its provider. Both are pay-for-what-you-use; neither is a monthly subscription to this app.</p>
@@ -10252,14 +10276,14 @@ const HELP_SECTIONS = [
     <p>If the Roleplay setting is on, useful phrases and idioms from the Lists that fit the scene are passed to the partner, and the line under the button says how many. Those items are marked <b>ctx</b> in the Phrases and Idioms lists.</p>
   </>) },
   { id: "voice", group: "Conversation", title: "Voice: speaking, listening and the companion", body: () => (<>
-    <p><b>🎤</b> lets you speak instead of type; press it again (⏹) to stop. The menu beside it sets the language it listens for (PT-PT, PT-BR, EN-US, EN-GB). Speech input depends on your browser and works best in Chrome, Edge and Safari.</p>
+    <p><b>🎤</b> lets you speak instead of type; press it again (⏹) to stop. The menu beside it sets the language it listens for (PT-PT, PT-BR, EN-US, EN-GB). Speech input depends on your browser and works best in the latest Chrome, Edge and Safari. It does not work in Brave, in the chat or in the drills.</p>
     <p><b>🔊 ON / 🔇 OFF</b> turns automatic reading of each new reply on or off. Its starting state is set in ⚙ Settings under Speaker default. While audio plays, a stop button appears.</p>
     <p><b>− 100% +</b> sets the reading speed, from 25% to 200%. The voice menu chooses who speaks: the Azure voices (Raquel, Fernanda, Duarte) if you added an Azure key, otherwise your device’s Portuguese and English voices. “⚠ No PT voice” means your device has no Portuguese voice installed.</p>
     <p>The <b>companion</b> photo moves its lips while a reply is read. Raquel, Fernanda and Duarte each have their own face, with the name underneath on wider screens; the other voices use Raquel's. Hide it with its ✕, or turn it off at start-up in ⚙ Settings.</p>
   </>) },
   { id: "group", group: "Conversation", title: "Characters and group conversations", body: () => (<>
     <p>Your partner is one of three characters, Raquel, Fernanda or Duarte, each with a voice, a face and a personality. The voice menu chooses who you talk to. In ⚙ Settings under <b>Conversation</b>, choose <b>2 characters</b> or <b>3 characters</b> to bring the others in; with 2, pick who joins. A note in the chat marks anyone joining or leaving, and the next reply follows the change.</p>
-    <p>In a group, each reply has up to three turns (two at A1 and A2), each in its own bubble under the speaker's name. The characters talk to each other as well as to you, and the last turn is always for you. Address one by name and they answer first. 🔊 reads the turns one after another, each in its character's Azure voice, and the companion face changes to the speaker; on wider screens the names under the face show who is talking. Without an Azure key, every character reads in the same device voice. Group replies cannot be recorded for Listening yet.</p>
+    <p>In a group, each reply has up to three turns (two at A1 and A2), each in its own bubble under the speaker's name. The characters talk to each other as well as to you, and the last turn is always for you. Address one by name and they answer first. 🔊 reads the turns one after another, each in its character's Azure voice, and the companion face changes to the speaker; on wider screens the names under the face show who is talking. Without an Azure key, every character reads in the same device voice. Under a group reply, 🎧 records the whole exchange in one file, each turn in its character's voice, and the Listening player shows each speaker's name.</p>
     <p>Under <b>Characters</b> you can rename each one and rewrite their personality. The voice and face stay the same. A name must be one word. Write the personality as four to six short phrases: who they are, how they treat you (tu or você), topics, one habit, how they know the others, and one thing they avoid. <b>Reset to default</b> restores the original. Group replies are longer, so they cost a little more in Claude tokens and Azure characters.</p>
   </>) },
   { id: "tokens", group: "Conversation", title: "Long chats and token cost", body: () => (<>
@@ -10273,7 +10297,7 @@ const HELP_SECTIONS = [
   { id: "record", group: "Listening practice", title: "Record a story for listening practice", body: () => (<>
     <p>Write or choose an English text (a three-minute story is about 2,500 characters), set the level (A1–C2) at the top, and paste the whole text into the chat with a request such as “Translate this into natural spoken European Portuguese at my level.” The box takes up to 6,000 characters and keeps your paragraphs. Shift+Enter starts a new line; Enter sends.</p>
     <p>Under the reply, press <b>🎧</b>. The Portuguese part of the reply (not the English translation or any correction) is recorded once with the Azure voice and opens in the <b>🎧 Listening</b> tab. Pressing 🎧 again on the same reply opens the saved recording instead of recording it again.</p>
-    <p>Recording needs an Azure key and region in ⚙ Settings; the device voice cannot be recorded. The voice used is the one selected when you press 🎧. 🔊 still reads a reply aloud without saving anything.</p>
+    <p>Recording needs an Azure key and region in ⚙ Settings; the device voice cannot be recorded. The voice used is the one selected when you press 🎧 (for a group reply, each character's own voice). 🔊 still reads a reply aloud without saving anything.</p>
   </>) },
   { id: "player", group: "Listening practice", title: "Practise with the player: speed, loops and shadowing", body: () => (<>
     <p><b>▶ / ⏸</b> play and pause. <b>⏮ ⏭</b> move one sentence back or forward; <b>↻ Sentence</b> replays the current one. Click any sentence in the text to play from there; the sentence being spoken is highlighted.</p>
@@ -10974,6 +10998,7 @@ function AppMain() {
   const startListening = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
+    if (peIsBrave()) { setMicNotice(PE_BRAVE_MIC_TEXT); return; }
     // Tapping the mic interrupts any in-progress reply and, critically on iOS,
     // releases the audio session held by TTS (Azure <audio> / speechSynthesis).
     // Without this the recognizer started below receives no microphone input on
@@ -11211,22 +11236,35 @@ function AppMain() {
   const saveAudio = useCallback(async (m) => {
     if (!azureKey || !azureRegion) { setTtsNotice("Recording needs the Azure voice: add your Azure key and region in Settings."); return; }
     const text = peSpeakableText(m.content);
-    const sentences = peSplitSentences(text);
+    // v4.4.1: a group reply is recorded in one file, each sentence in its speaker's voice. `speakers` and
+    // `sentenceVoices` stay null for an ordinary reply, which is recorded exactly as before.
+    let sentences, speakers = null, sentenceVoices = null;
+    if (m.cast && m.cast.length > 1) {
+      const names = m.cast.map(c => c.name);
+      const parts = peSplitSpeakers(text, names).flatMap(seg => {
+        const c = m.cast.find(x => x.name === seg.name) || m.cast[0];
+        return peSplitSentences(seg.text).map(s => ({ s, speaker: c.name, voice: c.voice }));
+      });
+      sentences = parts.map(p => p.s); speakers = parts.map(p => p.speaker); sentenceVoices = parts.map(p => p.voice);
+    } else {
+      sentences = peSplitSentences(text);
+    }
     if (!sentences.length) return;
-    const voice = selectedVoiceRef.current?.azureVoice || "pt-PT-RaquelNeural";
-    const id = peAudioId(sentences.join(" "), voice);
+    const voice = sentenceVoices ? [...new Set(sentenceVoices)].join(",") : (selectedVoiceRef.current?.azureVoice || "pt-PT-RaquelNeural");
+    const id = peAudioId(sentences.join(" "), sentenceVoices ? sentenceVoices.join(",") : voice);
     setAudioBusyId(m.id);
     try {
       const existing = await peAudioMetaGet(id);
       if (!existing) {
-        const mp3 = await peSynthesizeSentences(sentences, voice, azureKey, azureRegion);
+        const mp3 = await peSynthesizeSentences(sentences, voice, azureKey, azureRegion, sentenceVoices);
         const { duration, times } = await peSentenceTimes(mp3, sentences);
         const first = sentences[0];
         const now = Date.now();
+        const lead = speakers ? [...new Set(speakers)].join(", ") + ": " + first : first;
         await peAudioSave({
           id, created: now, used: now, kept: false, voice, level,
-          title: first.length > 70 ? first.slice(0, 67) + "…" : first,
-          sentences: sentences.map((s, i) => ({ text: s, start: times[i].start, end: times[i].end })),
+          title: lead.length > 70 ? lead.slice(0, 67) + "…" : lead,
+          sentences: sentences.map((s, i) => ({ text: s, start: times[i].start, end: times[i].end, ...(speakers ? { speaker: speakers[i] } : {}) })),
           duration, bytes: mp3.byteLength,
         }, mp3);
         try { navigator.storage?.persist?.(); } catch (e) {}
